@@ -1,0 +1,20 @@
+{
+  "name": "repogo-bundler",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "bundle": "bun run scripts/bundle.mjs",
+    "dev": "node scripts/server.mjs",
+    "check": "node scripts/check.mjs",
+    "test": "node test/unit.mjs && node test/e2e.mjs && BROWSER=webkit node test/e2e.mjs"
+  },
+  "dependencies": {
+    "@tailwindcss/browser": "^4.3.3",
+    "esbuild-wasm": "^0.28.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.0"
+  }
+}

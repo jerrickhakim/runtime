@@ -1,0 +1,51 @@
+name: RuntimeLab
+options:
+  deploymentTarget:
+    iOS: '26.0'
+packages:
+  Runtime:
+    path: ../..
+  # Native tools (NativeTools: SWC, Next 16.3.8's transforms) for `--native-swc` runs; SWC's xcframework is built by
+  # experiments/next-swc/Scripts/build.sh and not tracked.
+  NativeTools:
+    path: ../../NativeTools
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
+targets:
+  RuntimeLab:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - path: Generated/Payload
+        buildPhase: resources
+    dependencies:
+      - package: Runtime
+        product: NodeFS
+      - package: Runtime
+        product: WebRuntime
+      - package: NativeTools
+        product: NativeTools
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.repogo.runtime-lab
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Runtime Lab
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIFileSharingEnabled: YES
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        TARGETED_DEVICE_FAMILY: '1,2'
+    info:
+      path: Generated/Info.plist
+      properties:
+        RuntimeLabHarnessHash: $(RUNTIME_LAB_HARNESS_HASH)
+        CFBundleVersion: "1"
+        CFBundleShortVersionString: "1.0"
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations: {}
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoadsInWebContent: true

@@ -1,0 +1,18 @@
+{
+  "name": "hono",
+  "description": "Hono and TypeScript: a todo API, a stream and the page that uses them, served in your browser on the Node runtime.",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "node src/index.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.0",
+    "hono": "^4.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.0"
+  }
+}

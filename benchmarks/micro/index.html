@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Runtime micro-benchmarks</title>
+<style>
+  body { font: 15px -apple-system, system-ui, sans-serif; margin: 24px; color: #111 }
+  button { font: inherit; padding: 8px 16px }
+  table { border-collapse: collapse; margin-top: 16px }
+  td, th { padding: 6px 12px; border-bottom: 1px solid #ddd; text-align: right }
+  td:first-child, th:first-child { text-align: left }
+  .faster { color: #0a7a2f; font-weight: 600 } .slower { color: #b3261e; font-weight: 600 }
+  #status { color: #666; margin-left: 12px }
+</style>
+<h1>Runtime micro-benchmarks</h1>
+<p>Two builds of the runtime in this page: <b>base</b> (before) and <b>change</b> (after). Each workload runs on a fresh
+runtime, alternating the builds; the table shows medians. Lower is better.</p>
+<button id="run">Run</button> <span id="status"></span>
+<div id="result"></div>
+<script type="module">
+  import '/bench.js'
+  // A build's frame (?build=) only runs workloads for this page; the page itself has the button and the table.
+  const isFrame = new URLSearchParams(location.search).has('build')
+  const status = document.querySelector('#status')
+  const result = document.querySelector('#result')
+  async function run() {
+    document.querySelector('#run').disabled = true
+    status.textContent = 'Running… (about a minute; keep this tab in front)'
+    const started = performance.now()
+    const results = await window.runBenchmarks(Number(new URLSearchParams(location.search).get('runs') ?? 5))
+    const rows = Object.entries(results).map(([name, r]) => {
+      const kind = r.ratio >= 1.05 ? 'faster' : r.ratio <= 0.95 ? 'slower' : ''
+      const extra = r.packsFetched ? ` (packs fetched ${r.packsFetched.base} → ${r.packsFetched.change})` : ''
+      return `<tr><td>${name}${extra}</td><td>${r.baseMS} ms</td><td>${r.changeMS} ms</td><td class="${kind}">${r.ratio}×</td></tr>`
+    }).join('')
+    result.innerHTML = `<table><tr><th>Workload</th><th>base</th><th>change</th><th>speed-up</th></tr>${rows}</table>`
+    status.textContent = `Done in ${((performance.now() - started) / 1000).toFixed(1)} s · ${navigator.userAgent}`
+    result.dataset.done = '1'
+    console.log('micro-bench ' + JSON.stringify({ userAgent: navigator.userAgent, results }))
+    document.querySelector('#run').disabled = false
+  }
+  if (isFrame) document.body.replaceChildren()
+  else {
+    document.querySelector('#run').onclick = run
+    // ?auto runs at once (Playwright, Runtime Lab).
+    if (new URLSearchParams(location.search).has('auto')) run()
+  }
+</script>

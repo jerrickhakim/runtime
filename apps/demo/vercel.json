@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "cd ../../packages/runtime && bun install --frozen-lockfile && bun run build && cd ../git && bun install --frozen-lockfile && bun run build && cd ../../apps/demo && bun install --frozen-lockfile",
+  "buildCommand": "bun run build"
+}

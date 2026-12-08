@@ -1,0 +1,16 @@
+{
+  "name": "svelte",
+  "description": "Svelte 5 components, a counter and a todo list, compiled in the bundler's worker.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^6.0.0",
+    "svelte": "^5.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "@repogo/node",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs && node test/e2e.mjs",
+    "unit": "node --test test/*.test.mjs",
+    "e2e": "node test/e2e.mjs",
+    "node-suite": "node test/node-suite.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  },
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1",
+    "@tybys/wasm-util": "0.10.4",
+    "acorn": "8.15.0",
+    "assert": "2.1.0",
+    "buffer": "6",
+    "events": "3",
+    "just-bash": "3.6.0",
+    "pako": "2",
+    "punycode": "2",
+    "readable-stream": "4",
+    "semver": "7",
+    "sucrase": "3",
+    "url": "0.11.4",
+    "yaml": "^2.9.1"
+  },
+  "patchedDependencies": {
+    "sucrase@3.35.1": "patches/sucrase@3.35.1.patch"
+  }
+}

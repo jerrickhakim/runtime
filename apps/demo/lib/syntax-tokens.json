@@ -1,0 +1,39 @@
+{
+  "$schema": "./tokens.schema.json",
+  "$comment": "Syntax colors for the demo's editor (components/editor/code-mirror.tsx). Light and dark values per role.",
+  "roles": {
+    "keyword": { "light": "#0000ff", "dark": "#569cd6" },
+    "controlKeyword": { "light": "#af00db", "dark": "#c586c0" },
+    "variable": { "light": "#0070c1", "dark": "#9cdcfe" },
+    "type": { "light": "#267f99", "dark": "#4ec9b0" },
+    "function": { "light": "#795e26", "dark": "#dcdcaa" },
+    "number": { "light": "#098658", "dark": "#b5cea8" },
+    "string": { "light": "#a31515", "dark": "#ce9178" },
+    "comment": { "light": "#008000", "dark": "#6a9955" },
+    "operator": { "light": "#383a42", "dark": "#d4d4d4" },
+    "regexp": { "light": "#af00db", "dark": "#d16969" },
+    "angleBracket": { "light": "#383a42", "dark": "#808080" },
+    "heading": { "light": "#0070c1", "dark": "#9cdcfe" },
+    "link": { "light": "#4078f2", "dark": "#6a9955" },
+    "invalid": { "light": "#e45649", "dark": "#ff0000" }
+  },
+  "editor": {
+    "background": { "light": "#ffffff", "dark": "#1e1e1e" },
+    "foreground": { "light": "#383a42", "dark": "#9cdcfe" },
+    "caret": { "light": "#000000", "dark": "#c6c6c6" },
+    "selection": { "light": "#add6ff", "dark": "#6199ff2f" },
+    "selectionMatch": { "light": "#a8ac94", "dark": "#72a1ff59" },
+    "lineHighlight": { "light": "#99999926", "dark": "#ffffff0f" },
+    "gutterBackground": { "light": "#ffffff", "dark": "#1e1e1e" },
+    "gutterForeground": { "light": "#237893", "dark": "#838383" }
+  },
+  "codeCard": {
+    "background": { "light": "#f7f7f8", "dark": "#0d0d0d" },
+    "headerBackground": { "light": "#f0f0f0", "dark": "#171717" },
+    "label": {
+      "light": "rgba(0,0,0,0.5)",
+      "dark": "rgba(255,255,255,0.58)"
+    },
+    "radius": 16
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "server-action",
+  "source": "\"use server\"; export async function greet(name: string) { return \"Hi \" + name }",
+  "options": {
+    "filename": "/project/src/app/page.tsx",
+    "swcrc": false,
+    "configFile": false,
+    "sourceMaps": true,
+    "jsc": {
+      "parser": {
+        "syntax": "typescript",
+        "tsx": true
+      },
+      "target": "es2022",
+      "transform": {
+        "react": {
+          "runtime": "automatic",
+          "development": true,
+          "refresh": false
+        }
+      }
+    },
+    "module": {
+      "type": "es6"
+    },
+    "isDevelopment": true,
+    "disableNextSsg": true,
+    "serverActions": {
+      "isReactServerLayer": true,
+      "isDevelopment": true,
+      "useCacheEnabled": false,
+      "hashSalt": "fixture",
+      "cacheKinds": []
+    },
+    "isServerCompiler": true
+  },
+  "expectError": false,
+  "expected": {
+    "code": "/* __next_internal_action_entry_do_not_use__ {\"4043991bef170f87a8bdd8f6076ce3193c9bdfa72c\":{\"name\":\"greet\"}} */ import { registerServerReference } from \"private-next-rsc-server-reference\";\nexport async function greet(name) {\n    return \"Hi \" + name;\n}\nimport { ensureServerEntryExports } from \"private-next-rsc-action-validate\";\nensureServerEntryExports([\n    greet\n]);\nregisterServerReference(greet, \"4043991bef170f87a8bdd8f6076ce3193c9bdfa72c\", null);\n",
+    "map": "{\"version\":3,\"sources\":[\"/project/src/app/page.tsx\"],\"sourcesContent\":[\"\\\"use server\\\"; export async function greet(name: string) { return \\\"Hi \\\" + name }\"],\"names\":[\"greet\",\"name\"],\"mappings\":\";AAAc,OAAO,eAAeA,MAAMC,IAAY;IAAI,OAAO,QAAQA;AAAK;;;IAA1CD;;AAAAA,wBAAAA\"}",
+    "diagnostics": []
+  }
+}

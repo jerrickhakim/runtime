@@ -1,0 +1,37 @@
+{
+  "name": "pages-ssg",
+  "source": "export async function getStaticProps(){ return {props:{n:1}} }; export default function Page({n}) {return <p>{n}</p>}",
+  "options": {
+    "filename": "/project/pages/index.tsx",
+    "swcrc": false,
+    "configFile": false,
+    "sourceMaps": true,
+    "jsc": {
+      "parser": {
+        "syntax": "typescript",
+        "tsx": true
+      },
+      "target": "es2022",
+      "transform": {
+        "react": {
+          "runtime": "automatic",
+          "development": true,
+          "refresh": false
+        }
+      }
+    },
+    "module": {
+      "type": "es6"
+    },
+    "isDevelopment": true,
+    "disableNextSsg": false,
+    "isPageFile": true,
+    "isServerCompiler": false
+  },
+  "expectError": false,
+  "expected": {
+    "code": "import { jsxDEV as _jsxDEV } from \"react/jsx-dev-runtime\";\nexport var __N_SSG = true;\nexport default function Page({ n }) {\n    return /*#__PURE__*/ _jsxDEV(\"p\", {\n        children: n\n    }, void 0, false, {\n        fileName: \"/project/pages/index.tsx\",\n        lineNumber: 1,\n        columnNumber: 107\n    }, this);\n}\n",
+    "map": "{\"version\":3,\"sources\":[\"/project/pages/index.tsx\"],\"sourcesContent\":[\"export async function getStaticProps(){ return {props:{n:1}} }; export default function Page({n}) {return <p>{n}</p>}\"],\"names\":[\"Page\",\"n\",\"p\"],\"mappings\":\";;AAAgE,eAAe,SAASA,KAAK,EAACC,CAAC,EAAC;IAAG,qBAAO,QAACC;kBAAGD;;;;;;AAAM\"}",
+    "diagnostics": []
+  }
+}

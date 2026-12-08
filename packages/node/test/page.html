@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Node runtime</title>
+<style>
+  body { font: 15px -apple-system, system-ui; margin: 16px; color: #111; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 13px; text-transform: uppercase; color: #888; margin: 18px 0 6px; }
+  pre { font: 12px ui-monospace, Menlo; background: #f4f4f5; padding: 10px; border-radius: 8px; white-space: pre-wrap; margin: 0; }
+  .big { font-size: 26px; font-weight: 600; }
+  .muted { color: #888; font-size: 13px; }
+  .ok { color: #16a34a; }
+</style>
+<h1>Node's fs in iOS WebKit</h1>
+<div class="muted" id="mode"></div>
+<div id="view"></div>
+<script type="module">
+  // Runs a suite in a worker and reports it: to nodefs-serve --open through its `done` handler, to
+  // Playwright as `window.result`, and with `?post` to nodefs-serve's /__test/report.
+  // `?suite=walk` shows a project (`src/app`, `page.tsx`) and walks it, live; otherwise it runs the cases.
+  // `?cache` has the worker answer from the tree and packs (cached.js).
+  import { cases, escape } from './cases.js'
+
+  const query = new URLSearchParams(location.search)
+  document.getElementById('mode').textContent = query.has('cache')
+    ? 'A Web Worker making synchronous fs calls, answered from a tree and package cache.'
+    : 'A Web Worker making synchronous fs calls, one request each.'
+  const view = document.getElementById('view')
+  const show = (html) => view.insertAdjacentHTML('beforeend', html)
+  const escapeHTML = (text) => String(text).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
+
+  const worker = new Worker(`/test/worker.js${query.has('cache') ? '?cache' : ''}`, { type: 'module' })
+  const ask = (message, progress = () => {}) =>
+    new Promise((resolve, reject) => {
+      worker.onmessage = (event) => (event.data?.progress ? progress(event.data.progress) : resolve(event.data))
+      worker.onerror = (event) => reject(new Error(event.message || 'the worker failed to start'))
+      worker.postMessage(message)
+    })
+  const report = (value) => {
+    window.result = value
+    window.webkit?.messageHandlers?.done?.postMessage(JSON.stringify(value))
+    if (query.has('post')) fetch('/__test/report', { method: 'POST', body: JSON.stringify(value) })
+  }
+
+  try {
+    if (query.get('suite') === 'tailwind') {
+      show('<h2>Tailwind, through @tailwindcss/postcss</h2><div id="count">Compiling…</div>')
+      const tailwind = await ask({ type: 'tailwind' })
+      if (tailwind.error) throw new Error(tailwind.error)
+      document.getElementById('count').textContent = `${tailwind.css.length} bytes in ${tailwind.seconds.toFixed(2)} s`
+      report({ tailwind, userAgent: navigator.userAgent })
+    } else if (query.get('suite') === 'next' || query.get('suite') === 'next-dev') {
+      const dev = query.get('suite') === 'next-dev'
+      show(`<h2>${dev ? 'next dev (webpack, SWC as WebAssembly)' : 'Next.js, started from the production build'}</h2><div id="count">Starting…</div>`)
+      const next = await ask({ type: query.get('suite'), paths: query.get('routes')?.split(',') })
+      if (next.error) throw new Error(next.error)
+      document.getElementById('count').textContent = `Started in ${next.started.toFixed(2)} s`
+      for (const page of next.pages) {
+        show(`<h2>GET ${escapeHTML(page.url)}</h2>` + (page.error
+          ? `<pre>${escapeHTML(page.error)}</pre>`
+          : `<div class="muted">${page.status} ${escapeHTML(page.type ?? '')} · ${page.body.length} bytes · ${page.seconds.toFixed(2)} s</div>` +
+            (page.type?.startsWith('text/html') ? `<iframe style="width:100%;height:220px;border:1px solid #ddd;border-radius:8px" srcdoc="${escapeHTML(page.body).replace(/"/g, '&quot;')}"></iframe>` : `<pre>${escapeHTML(page.body)}</pre>`)))
+      }
+      report({ next, userAgent: navigator.userAgent })
+    } else if (query.get('suite') === 'modules') {
+      show('<h2>React from the project\'s node_modules</h2><div id="count">Rendering…</div>')
+      const modules = await ask({ type: 'modules' })
+      const html = typeof modules.html === 'string' ? modules.html : null
+      document.getElementById('count').innerHTML = html
+        ? `<div style="border:1px solid #ddd;border-radius:8px;padding:8px">${html}</div><pre>${escapeHTML(html)}</pre>`
+        : `<pre>${escapeHTML(modules.html.error)}</pre>`
+      const failed = modules.packages.filter((entry) => entry.loadError).length
+      show(`<h2>Every package in node_modules</h2><div class="big">${modules.packages.length - failed} of ${modules.packages.length} load</div>` +
+        `<div class="muted">${modules.seconds.toFixed(1)} s. e2e.mjs compares each with Node.</div>`)
+      report({ modules, userAgent: navigator.userAgent })
+    } else if (query.get('suite') === 'walk') {
+      const peek = await ask({ type: 'peek' })
+      show(`<h2>fs.readdirSync('/src/app')</h2><pre>${escapeHTML(peek.app.join('\n'))}</pre>`)
+      show(`<h2>fs.readFileSync('/src/app/page.tsx')</h2><pre>${escapeHTML(peek.page)}\n…</pre>`)
+      show(`<h2>Every file in the project, Next ${peek.next}</h2><div class="big" id="count">0 files</div><div class="muted" id="file"></div>`)
+      const count = document.getElementById('count')
+      const current = document.getElementById('file')
+      const walk = await ask({ type: 'walk' }, (p) => {
+        count.textContent = `${p.files.toLocaleString()} files · ${p.megabytes} MB · ${p.seconds.toFixed(1)} s`
+        current.textContent = p.file
+      })
+      count.innerHTML = `<span class="ok">✓</span> ${walk.files.toLocaleString()} files · ${walk.megabytes} MB · ${walk.seconds} s`
+      const { readdir, stat, read } = walk.microsecondsPerCall
+      current.textContent = `${walk.folders.toLocaleString()} folders. Per call: readdir ${readdir} µs, stat ${stat} µs, read ${read} µs.`
+      report({ walk, userAgent: navigator.userAgent })
+    } else {
+      show('<h2>Cases</h2><div id="count">Running…</div>')
+      const results = await ask({ type: 'cases', cases })
+      const [refused] = await ask({ type: 'cases', cases: [escape] })
+      const times = await ask({ type: 'bench', count: 1000 })
+      document.getElementById('count').textContent = `${results.length} cases ran; e2e.mjs compares them with Node.`
+      report({ results, escape: refused, times, userAgent: navigator.userAgent })
+    }
+  } catch (error) {
+    show(`<h2>Failed</h2><pre>${escapeHTML(String(error?.message ?? error))}</pre>`)
+    report({ error: String(error?.message ?? error) })
+  }
+</script>

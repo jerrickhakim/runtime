@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>transport</title>
+<body style="font:13px ui-monospace,monospace;padding:16px">
+<p id="status">Running…</p>
+<pre id="result"></pre>
+<script>
+  // message-handler-transport: a worker reads a file synchronously, timed three ways (worker.js). This page is the
+  // relay for two of them: the worker waits on `control` with Atomics.wait while the page gets the bytes and
+  // notifies it.
+  //   relay-js     the page answers from its own memory: the worker ↔ page hop alone
+  //   relay-swift  the page asks Runtime Lab's `labRead` script message handler (with a reply), which reads the file
+  //                in Swift and answers base64, and the page decodes it
+  // Results go to the console as `transport {json}`; #result[data-done] marks the end for the lab's check.
+  const shared = new SharedArrayBuffer(16 + (2 << 20))
+  const control = new Int32Array(shared, 0, 4)
+  const data = new Uint8Array(shared, 16)
+  const kept = {}
+  const decode = typeof Uint8Array.fromBase64 === 'function' ? (text) => Uint8Array.fromBase64(text)
+    : (text) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
+  const answer = (bytes) => {
+    data.set(bytes)
+    control[1] = bytes.byteLength
+    Atomics.store(control, 0, 1)
+    Atomics.notify(control, 0)
+  }
+  const worker = new Worker('worker.js')
+  worker.onmessage = async ({ data: message }) => {
+    if (message.type === 'relay-js') return answer(kept[message.path])
+    if (message.type === 'relay-swift') return answer(decode(await webkit.messageHandlers.labRead.postMessage({ path: message.path })))
+    if (message.type === 'keep') { kept[message.path] = message.bytes; return }
+    if (message.error) return fail(message.error)
+    const result = { isolated: crossOriginIsolated, userAgent: navigator.userAgent,
+      fromBase64: typeof Uint8Array.fromBase64 === 'function', results: message.results }
+    console.log(`transport ${JSON.stringify(result)}`)
+    document.getElementById('status').textContent = `crossOriginIsolated: ${crossOriginIsolated}`
+    const pre = document.getElementById('result')
+    pre.textContent = Object.entries(message.results).map(([label, one]) =>
+      `${label.padEnd(20)} median ${one.medianMS.toFixed(3).padStart(8)} ms  p10 ${one.p10MS.toFixed(3)}  p90 ${one.p90MS.toFixed(3)}  n=${one.n}`).join('\n')
+    pre.dataset.done = 'true'
+  }
+  const fail = (text) => {
+    document.getElementById('status').textContent = `Failed: ${text}`
+    console.error(`transport failed: ${text}`)
+  }
+  worker.onerror = (event) => fail(event.message)
+  worker.postMessage({ shared, swift: typeof webkit !== 'undefined' && !!webkit.messageHandlers?.labRead })
+</script>

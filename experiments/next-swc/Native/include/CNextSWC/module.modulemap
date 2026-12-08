@@ -1,0 +1,4 @@
+module CNextSWC {
+  header "NextSWC.h"
+  export *
+}

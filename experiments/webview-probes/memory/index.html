@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>shared-memory</title>
+<body style="font:13px ui-monospace,monospace;padding:16px">
+<p id="status">Running…</p>
+<pre id="result"></pre>
+<script>
+  // wasm-shared-memory-maximum: how many WebAssembly memories one worker can hold, by declared maximum, shared or not.
+  // Each case runs in a fresh worker, terminated after it, smallest maximum first, so the process ending at a large
+  // case leaves the earlier results logged. The first case runs again at the end, to see whether a terminated
+  // worker's reservations came back. Each result goes to the console as `shared-memory {json}` as it's measured.
+  const MIB = 16 // pages
+  const CASES = [
+    { label: 'shared max 256 MiB', shared: true, initial: 1 * MIB, maximum: 256 * MIB, limit: 128 },
+    { label: 'shared max 1 GiB', shared: true, initial: 1 * MIB, maximum: 1024 * MIB, limit: 128 },
+    { label: 'shared max 4 GiB', shared: true, initial: 1 * MIB, maximum: 65536, limit: 128 },
+    { label: 'unshared max 4 GiB', shared: false, initial: 1 * MIB, maximum: 65536, limit: 128 },
+    // Rolldown's memory as 0.1.46 makes it (initial 2048 pages = 128 MiB), against the same start with a lower maximum.
+    { label: 'rolldown-shaped max 4 GiB', shared: true, initial: 2048, maximum: 65536, limit: 64 },
+    { label: 'rolldown-shaped max 256 MiB', shared: true, initial: 2048, maximum: 4096, limit: 64 },
+    { label: 'shared max 256 MiB (again)', shared: true, initial: 1 * MIB, maximum: 256 * MIB, limit: 128 },
+  ]
+  const lines = []
+  const show = (text) => { lines.push(text); document.getElementById('result').textContent = lines.join('\n') }
+  const run = (one) => new Promise((resolve) => {
+    const worker = new Worker('worker.js')
+    worker.onmessage = ({ data }) => { worker.terminate(); resolve(data) }
+    worker.onerror = (event) => { worker.terminate(); resolve({ count: -1, error: `worker error: ${event.message}` }) }
+    worker.postMessage(one)
+  })
+  ;(async () => {
+    console.log(`shared-memory ${JSON.stringify({ start: true, isolated: crossOriginIsolated, userAgent: navigator.userAgent })}`)
+    for (const one of CASES) {
+      const result = { ...one, ...(await run(one)) }
+      console.log(`shared-memory ${JSON.stringify(result)}`)
+      show(`${one.label.padEnd(30)} ${String(result.count).padStart(4)} held${result.error ? `, then ${result.error}` : ''}`)
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+    }
+    document.getElementById('status').textContent = `crossOriginIsolated: ${crossOriginIsolated}`
+    document.getElementById('result').dataset.done = 'true'
+  })()
+</script>

@@ -1,0 +1,35 @@
+{
+  "name": "typescript",
+  "source": "export const greet = (name: string): string => `Hello ${name}`;",
+  "options": {
+    "filename": "/project/src/app/page.tsx",
+    "swcrc": false,
+    "configFile": false,
+    "sourceMaps": true,
+    "jsc": {
+      "parser": {
+        "syntax": "typescript",
+        "tsx": true
+      },
+      "target": "es2022",
+      "transform": {
+        "react": {
+          "runtime": "automatic",
+          "development": true,
+          "refresh": false
+        }
+      }
+    },
+    "module": {
+      "type": "es6"
+    },
+    "isDevelopment": true,
+    "disableNextSsg": true
+  },
+  "expectError": false,
+  "expected": {
+    "code": "export const greet = (name)=>`Hello ${name}`;\n",
+    "map": "{\"version\":3,\"sources\":[\"/project/src/app/page.tsx\"],\"sourcesContent\":[\"export const greet = (name: string): string => `Hello ${name}`;\"],\"names\":[\"greet\",\"name\"],\"mappings\":\"AAAA,OAAO,MAAMA,QAAQ,CAACC,OAAyB,CAAC,MAAM,EAAEA,MAAM,CAAC\"}",
+    "diagnostics": []
+  }
+}

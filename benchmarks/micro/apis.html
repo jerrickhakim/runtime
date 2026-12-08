@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Runtime API micro-benchmarks</title>
+<pre id="out">Ready</pre>
+<script type="module">
+  import { makeOps, timeOps } from '/ops.js'
+  import { runtimeOn, text } from '/fake.js'
+  window.runAPIs = async (options) => {
+    const R = await import('/build/runtime.js')
+    const files = new Map([['/app/out/.keep', text('')]])
+    for (let i = 0; i < 8; i++) files.set(`/app/src/file${i}.js`, text('x'.repeat(1024)))
+    const { runtime } = runtimeOn(R, files)
+    R.installGlobals(runtime)
+    const results = await timeOps(makeOps(runtime.createRequire('/app/probe.js')), {
+      ...options, onProgress: (name) => { document.querySelector('#out').textContent = name },
+    })
+    document.querySelector('#out').textContent = JSON.stringify(results, null, 2)
+    return { results, userAgent: navigator.userAgent, crossOriginIsolated }
+  }
+</script>

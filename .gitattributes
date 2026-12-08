@@ -1,0 +1,11 @@
+# Built or vendored: collapsed in diffs and left out of the language stats. The shipped runtimes are built by
+# `bun run ship` (Swift packages pin a tag, so they're committed); the notices by `bun run notices`.
+Sources/WebRuntime/Runtime/** linguist-generated
+THIRD_PARTY_NOTICES.md linguist-generated
+packages/node/src/vendor/** linguist-vendored
+**/bun.lock linguist-generated
+**/package-lock.json linguist-generated
+**/Cargo.lock linguist-generated
+benchmarks/*.json linguist-generated
+
+*.wasm binary

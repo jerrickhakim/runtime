@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>tick</title>
+<script>
+  // One scheduling-probe view: a 100 ms page timer, a 100 ms worker timer, and 20 ms of busy work every 100 ms (a
+  // proxy for the runtime's progress). Logs the counts once a second; a suspended view logs nothing, a throttled one
+  // late or less.
+  const view = new URLSearchParams(location.search).get('view')
+  const begin = performance.now()
+  let ticks = 0
+  let work = 0
+  let workerTicks = 0
+  setInterval(() => { ticks++ }, 100)
+  setInterval(() => { const end = performance.now() + 20; while (performance.now() < end) work++ }, 100)
+  const worker = new Worker(URL.createObjectURL(new Blob(['let n = 0; setInterval(() => postMessage(++n), 100)'], { type: 'text/javascript' })))
+  worker.onmessage = ({ data }) => { workerTicks = data }
+  setInterval(() => {
+    console.log(`tick ${JSON.stringify({ view, at: Math.round(performance.now() - begin), now: Date.now(), ticks, workerTicks, work })}`)
+  }, 1000)
+</script>

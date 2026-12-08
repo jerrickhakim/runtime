@@ -1,0 +1,18 @@
+[package]
+name = "repogo-next-swc"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+next-custom-transforms = { git = "https://github.com/vercel/next.js", rev = "b0fad0d45eb4c4430fda5eeeb442e8a5af08a5f6" }
+swc_core = { version = "=73.0.0", default-features = false, features = ["base", "common_concurrent", "ecma_ast"] }
+serde_json = "1"
+mimalloc = { version = "0.1", default-features = false }
+
+[profile.release]
+strip = "debuginfo"
+lto = "fat"
+codegen-units = 1

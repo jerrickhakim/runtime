@@ -1,0 +1,1 @@
+[{"selector":"#counter","text":"Count 0"},{"click":"#counter"},{"selector":"#counter","text":"Count 1"}]

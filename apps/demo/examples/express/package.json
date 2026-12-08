@@ -1,0 +1,15 @@
+{
+  "name": "express",
+  "description": "Express 5: a todo API, a stream and the page that uses them, served in your browser on the Node runtime.",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node src/index.js"
+  },
+  "dependencies": {
+    "@takumi-rs/helpers": "^2.14.0",
+    "@takumi-rs/wasm": "^2.14.0",
+    "express": "^5.1.0"
+  }
+}

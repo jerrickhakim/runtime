@@ -1,0 +1,37 @@
+{
+  "name": "invalid-client-server",
+  "source": "\"use client\"; \"use server\"; export async function action() {}",
+  "options": {
+    "filename": "/project/src/app/page.tsx",
+    "swcrc": false,
+    "configFile": false,
+    "sourceMaps": true,
+    "jsc": {
+      "parser": {
+        "syntax": "typescript",
+        "tsx": true
+      },
+      "target": "es2022",
+      "transform": {
+        "react": {
+          "runtime": "automatic",
+          "development": true,
+          "refresh": false
+        }
+      }
+    },
+    "module": {
+      "type": "es6"
+    },
+    "isDevelopment": true,
+    "disableNextSsg": true,
+    "serverComponents": {
+      "isReactServerLayer": true,
+      "cacheComponentsEnabled": false,
+      "useCacheEnabled": false
+    }
+  },
+  "expectError": true,
+  "expectedError": "Error:   x It's not possible to have both \"use client\" and \"use server\" directives in the same file.",
+  "errorContains": "not possible to have both"
+}

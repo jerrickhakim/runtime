@@ -1,0 +1,371 @@
+diff --git a/node_modules/sucrase/.bun-tag-11733f873cd140b0 b/.bun-tag-11733f873cd140b0
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/sucrase/.bun-tag-24aef9e1a53cdfd0 b/.bun-tag-24aef9e1a53cdfd0
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/sucrase/.bun-tag-2a359da5387285bf b/.bun-tag-2a359da5387285bf
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/sucrase/.bun-tag-2fbf97bcef67331d b/.bun-tag-2fbf97bcef67331d
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/sucrase/.bun-tag-4d7a1f5239dfca2d b/.bun-tag-4d7a1f5239dfca2d
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/sucrase/.bun-tag-777053235c65b2a7 b/.bun-tag-777053235c65b2a7
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/sucrase/.bun-tag-d13510769c02821f b/.bun-tag-d13510769c02821f
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/sucrase/.bun-tag-db858d5bf07b61 b/.bun-tag-db858d5bf07b61
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/sucrase/.bun-tag-fdab42d57fdc0a73 b/.bun-tag-fdab42d57fdc0a73
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/dist/CJSImportProcessor.js b/dist/CJSImportProcessor.js
+index 44a71ca4a280fb90346173c583343c795a187314..4857e46c9f91d7895e4c1762a16ace45c3f13f15 100644
+--- a/dist/CJSImportProcessor.js
++++ b/dist/CJSImportProcessor.js
+@@ -150,9 +150,14 @@ var _getNonTypeIdentifiers = require('./util/getNonTypeIdentifiers');
+       }
+ 
+       for (const {importedName, localName} of namedExports) {
++        // RepoGo: `export {default as x} from` a CommonJS module or a builtin is its module.exports, as Node
++        // gives it and as `import x from` does here (vfile's `export {default as proc} from 'process'`).
++        const source = importedName === "default"
++          ? `${this.helperManager.getHelperName("interopRequireDefault")}(${primaryImportName})`
++          : primaryImportName;
+         requireCode += ` ${this.helperManager.getHelperName(
+           "createNamedExportFrom",
+-        )}(${primaryImportName}, '${localName}', '${importedName}');`;
++        )}(${source}, '${localName}', '${importedName}');`;
+       }
+       for (const exportStarName of exportStarNames) {
+         requireCode += ` exports.${exportStarName} = ${secondaryImportName};`;
+@@ -318,10 +323,8 @@ var _getNonTypeIdentifiers = require('./util/getNonTypeIdentifiers');
+     if (this.tokens.matchesContextualAtIndex(index, _keywords.ContextualKeyword._from)) {
+       index++;
+     } else {
+-      // Reinterpret "a as b" to be local/exported rather than imported/local.
+-      for (const {importedName: localName, localName: exportedName} of namedImports) {
+-        this.addExportBinding(localName, exportedName);
+-      }
++      // RepoGo: a local `export {a as b}` becomes a getter (CJSImportTransformer), which is live without
++      // rewriting assignments to `a`, so it isn't recorded as an export binding.
+       return;
+     }
+ 
+@@ -428,6 +431,11 @@ var _getNonTypeIdentifiers = require('./util/getNonTypeIdentifiers');
+     return result || "";
+   }
+ 
++  // RepoGo: the modules this one re-exports with `export * from`, by specifier.
++  getStarExportPaths() {
++    return [...this.importInfoByPath.entries()].filter(([, info]) => info.hasStarExport).map(([path]) => path);
++  }
++
+   getIdentifierReplacement(identifierName) {
+     return this.identifierReplacements.get(identifierName) || null;
+   }
+diff --git a/dist/HelperManager.js b/dist/HelperManager.js
+index 6dcc9c99d05d911cc70e1811957687ebf5dc8b04..2e4b5b1c38d6841eff97364cf820468e5ea19c69 100644
+--- a/dist/HelperManager.js
++++ b/dist/HelperManager.js
+@@ -37,6 +37,8 @@ const HELPERS = {
+   // check in the exports object and does a plain assignment, whereas Babel uses
+   // defineProperty and builds an object of explicitly-exported names so that star exports can
+   // always take lower precedence. For now, we do the easier TypeScript thing.
++  // RepoGo: the module's own export of a name wins over `export *`, as in an ES module, though the star's
++  // require (shared with an import of the same module) may come first: assigning the name replaces its getter.
+   createStarExport: `
+     function createStarExport(obj) {
+       Object.keys(obj)
+@@ -45,7 +47,8 @@ const HELPERS = {
+           if (exports.hasOwnProperty(key)) {
+             return;
+           }
+-          Object.defineProperty(exports, key, {enumerable: true, configurable: true, get: () => obj[key]});
++          Object.defineProperty(exports, key, {enumerable: true, configurable: true, get: () => obj[key],
++            set: (value) => Object.defineProperty(exports, key, {enumerable: true, configurable: true, writable: true, value})});
+         });
+     }
+   `,
+diff --git a/dist/esm/CJSImportProcessor.js b/dist/esm/CJSImportProcessor.js
+index d8b7803a178418109784cd49046cca3b20335b90..48daba283013a5a03c8d9bb752e0b2b9c8f96c5e 100644
+--- a/dist/esm/CJSImportProcessor.js
++++ b/dist/esm/CJSImportProcessor.js
+@@ -150,9 +150,14 @@ export default class CJSImportProcessor {
+       }
+ 
+       for (const {importedName, localName} of namedExports) {
++        // RepoGo: `export {default as x} from` a CommonJS module or a builtin is its module.exports, as Node
++        // gives it and as `import x from` does here (vfile's `export {default as proc} from 'process'`).
++        const source = importedName === "default"
++          ? `${this.helperManager.getHelperName("interopRequireDefault")}(${primaryImportName})`
++          : primaryImportName;
+         requireCode += ` ${this.helperManager.getHelperName(
+           "createNamedExportFrom",
+-        )}(${primaryImportName}, '${localName}', '${importedName}');`;
++        )}(${source}, '${localName}', '${importedName}');`;
+       }
+       for (const exportStarName of exportStarNames) {
+         requireCode += ` exports.${exportStarName} = ${secondaryImportName};`;
+@@ -318,10 +323,8 @@ export default class CJSImportProcessor {
+     if (this.tokens.matchesContextualAtIndex(index, ContextualKeyword._from)) {
+       index++;
+     } else {
+-      // Reinterpret "a as b" to be local/exported rather than imported/local.
+-      for (const {importedName: localName, localName: exportedName} of namedImports) {
+-        this.addExportBinding(localName, exportedName);
+-      }
++      // RepoGo: a local `export {a as b}` becomes a getter (CJSImportTransformer), which is live without
++      // rewriting assignments to `a`, so it isn't recorded as an export binding.
+       return;
+     }
+ 
+@@ -428,6 +431,11 @@ export default class CJSImportProcessor {
+     return result || "";
+   }
+ 
++  // RepoGo: the modules this one re-exports with `export * from`, by specifier.
++  getStarExportPaths() {
++    return [...this.importInfoByPath.entries()].filter(([, info]) => info.hasStarExport).map(([path]) => path);
++  }
++
+   getIdentifierReplacement(identifierName) {
+     return this.identifierReplacements.get(identifierName) || null;
+   }
+diff --git a/dist/esm/HelperManager.js b/dist/esm/HelperManager.js
+index 7964db3957ff2e0d6ee33be1127210f67e6fd4a3..0e15793de5b832ad7e493cf40bf7f6f6e4f9521b 100644
+--- a/dist/esm/HelperManager.js
++++ b/dist/esm/HelperManager.js
+@@ -37,6 +37,8 @@ const HELPERS = {
+   // check in the exports object and does a plain assignment, whereas Babel uses
+   // defineProperty and builds an object of explicitly-exported names so that star exports can
+   // always take lower precedence. For now, we do the easier TypeScript thing.
++  // RepoGo: the module's own export of a name wins over `export *`, as in an ES module, though the star's
++  // require (shared with an import of the same module) may come first: assigning the name replaces its getter.
+   createStarExport: `
+     function createStarExport(obj) {
+       Object.keys(obj)
+@@ -45,7 +47,8 @@ const HELPERS = {
+           if (exports.hasOwnProperty(key)) {
+             return;
+           }
+-          Object.defineProperty(exports, key, {enumerable: true, configurable: true, get: () => obj[key]});
++          Object.defineProperty(exports, key, {enumerable: true, configurable: true, get: () => obj[key],
++            set: (value) => Object.defineProperty(exports, key, {enumerable: true, configurable: true, writable: true, value})});
+         });
+     }
+   `,
+diff --git a/dist/esm/parser/traverser/expression.js b/dist/esm/parser/traverser/expression.js
+index aa6717fc3101fed9a1635e9c31eed0c100ee96ca..a0ceaca65757f07b4441eac6d66e171cd8e61d81 100644
+--- a/dist/esm/parser/traverser/expression.js
++++ b/dist/esm/parser/traverser/expression.js
+@@ -1005,7 +1005,7 @@ function parseAwait() {
+ // Parses yield expression inside generator.
+ function parseYield() {
+   next();
+-  if (!match(tt.semi) && !canInsertSemicolon()) {
++  if (!match(tt.semi) && !match(tt.comma) && !canInsertSemicolon()) {
+     eat(tt.star);
+     parseMaybeAssign();
+   }
+diff --git a/dist/esm/parser/traverser/statement.js b/dist/esm/parser/traverser/statement.js
+index 34a6511c5836c9bbd1acde7cf81fed99286410b8..b8a9ebbffc64500727fe0c98b620b8c96eec7c37 100644
+--- a/dist/esm/parser/traverser/statement.js
++++ b/dist/esm/parser/traverser/statement.js
+@@ -412,8 +412,10 @@ function parseAmbiguousForStatement() {
+     if (isAwaitUsing) {
+       expectContextual(ContextualKeyword._await);
+     }
++    // RepoGo: read the declaration kind before advancing to its first binding.
++    const isBlockScope = state.type !== tt._var;
+     next();
+-    parseVar(true, state.type !== tt._var);
++    parseVar(true, isBlockScope);
+     if (match(tt._in) || isContextual(ContextualKeyword._of)) {
+       parseForIn(forAwait);
+       return;
+diff --git a/dist/esm/transformers/CJSImportTransformer.js b/dist/esm/transformers/CJSImportTransformer.js
+index 78cf896761ea0efd7fab6371545b7eb100195ace..0ea6c264e9ece65cc23875bafc0cac7700c4a872 100644
+--- a/dist/esm/transformers/CJSImportTransformer.js
++++ b/dist/esm/transformers/CJSImportTransformer.js
+@@ -24,7 +24,7 @@ import Transformer from "./Transformer";
+ export default class CJSImportTransformer extends Transformer {
+    __init() {this.hadExport = false}
+    __init2() {this.hadNamedExport = false}
+-   __init3() {this.hadDefaultExport = false}
++   __init3() {this.hadDefaultExport = false;this.exportGetters = []}
+   
+ 
+   constructor(
+@@ -55,6 +55,19 @@ export default class CJSImportTransformer extends Transformer {
+     return prefix;
+   }
+ 
++  // RepoGo: getters for local `export {a as b}` clauses, before the module runs, as ES modules bind exports
++  // before evaluation: a clause ahead of its declaration (`export {f}; const f = …`) works, every assignment
++  // to the binding shows (destructuring and for-of too), and reading it early throws as the binding would.
++  // RepoGo: also, as a symbol on exports, the modules re-exported with `export *`: an ES module's star exports are
++  // bound before anything runs, so a cycle back to this module, still running, sees them (module.js links them).
++  getHoistedCode() {
++    const stars = this.importProcessor.getStarExportPaths();
++    const linked = stars.length
++      ? `Object.defineProperty(exports, Symbol.for("repogo.starExports"), {value: ${JSON.stringify(stars)}});`
++      : "";
++    return linked + this.exportGetters.join("");
++  }
++
+   getSuffixCode() {
+     if (this.enableLegacyBabel5ModuleInterop && this.hadDefaultExport && !this.hadNamedExport) {
+       return "\nmodule.exports = exports.default;\n";
+@@ -279,7 +292,10 @@ export default class CJSImportTransformer extends Transformer {
+         this.tokens.tokenAtRelativeIndex(1).type === tt.parenL &&
+         this.tokens.tokenAtRelativeIndex(-1).type !== tt._new
+       ) {
+-        this.tokens.replaceToken(`${replacement}.call(void 0, `);
++        // RepoGo: Function.prototype's call, not the import's own `.call`: an imported function needn't inherit it
++        // (unified 11's `unified` is a function whose prototype is its Processor's). Still a statement that starts
++        // with a name, as `f.call(…)` was, so a line without a semicolon before it stays its own statement.
++        this.tokens.replaceToken(`Function.prototype.call.call(${replacement}, void 0, `);
+         // Remove the old paren.
+         this.tokens.removeToken();
+         // Balance out the new paren.
+@@ -685,7 +701,9 @@ export default class CJSImportTransformer extends Transformer {
+     this.tokens.removeToken();
+     const needsParens = this.tokens.matches1(tt.braceL);
+     if (needsParens) {
+-      this.tokens.appendCode("(");
++      // RepoGo: `;(`, not `(`: in code without semicolons (colorette's), a line that starts with `(` continues the one
++      // before it, which here ends with an export's assignment (`exports.createColors = createColors`), as a call.
++      this.tokens.appendCode(";(");
+     }
+ 
+     let depth = 0;
+@@ -858,7 +876,17 @@ export default class CJSImportTransformer extends Transformer {
+         }
+         const localName = specifierInfo.leftName;
+         const newLocalName = this.importProcessor.getIdentifierReplacement(localName);
+-        exportStatements.push(`exports.${exportedName} = ${newLocalName || localName};`);
++        const key = /^["']/.test(exportedName) ? exportedName : JSON.stringify(exportedName);
++        const getter = `Object.defineProperty(exports, ${key}, {enumerable: true, configurable: true, get: () => ${newLocalName || localName}});`;
++        if (isReExport) {
++          exportStatements.push(`exports.${exportedName} = ${newLocalName || localName};`);
++        } else if (newLocalName && !newLocalName.startsWith("exports.")) {
++          // An imported binding (`_a.b`) is defined where the clause is, as before: its require may not have run
++          // when a cycle reads it early. A getter, not an assignment, so it's live and `export *` can't block it.
++          exportStatements.push(getter);
++        } else {
++          this.exportGetters.push(getter);
++        }
+       }
+ 
+       if (this.tokens.matches1(tt.braceR)) {
+diff --git a/dist/parser/traverser/expression.js b/dist/parser/traverser/expression.js
+index d0011e370c6d14caa559cd3b83fb6dba55a05d98..7144e54e394e6e9381509d3eefb9c6c5f1ac4eed 100644
+--- a/dist/parser/traverser/expression.js
++++ b/dist/parser/traverser/expression.js
+@@ -1005,7 +1005,7 @@ function parseAwait() {
+ // Parses yield expression inside generator.
+ function parseYield() {
+   _index3.next.call(void 0, );
+-  if (!_index3.match.call(void 0, _types3.TokenType.semi) && !_util.canInsertSemicolon.call(void 0, )) {
++  if (!_index3.match.call(void 0, _types3.TokenType.semi) && !_index3.match.call(void 0, _types3.TokenType.comma) && !_util.canInsertSemicolon.call(void 0, )) {
+     _index3.eat.call(void 0, _types3.TokenType.star);
+     parseMaybeAssign();
+   }
+diff --git a/dist/parser/traverser/statement.js b/dist/parser/traverser/statement.js
+index 6be339159713006a1e71e734d513db2e3251e314..6bb32655763618cca9805ab9e4f2d2f2d403e0cd 100644
+--- a/dist/parser/traverser/statement.js
++++ b/dist/parser/traverser/statement.js
+@@ -412,8 +412,10 @@ function parseAmbiguousForStatement() {
+     if (isAwaitUsing) {
+       _util.expectContextual.call(void 0, _keywords.ContextualKeyword._await);
+     }
++    // RepoGo: read the declaration kind before advancing to its first binding.
++    const isBlockScope = _base.state.type !== _types.TokenType._var;
+     _tokenizer.next.call(void 0, );
+-    parseVar(true, _base.state.type !== _types.TokenType._var);
++    parseVar(true, isBlockScope);
+     if (_tokenizer.match.call(void 0, _types.TokenType._in) || _util.isContextual.call(void 0, _keywords.ContextualKeyword._of)) {
+       parseForIn(forAwait);
+       return;
+diff --git a/dist/transformers/CJSImportTransformer.js b/dist/transformers/CJSImportTransformer.js
+index 170e5bb899b5c585b52d1be4eea43dc13f3f713c..1aaef285cdecb93b507aaaf996fd0f217c8cd0d2 100644
+--- a/dist/transformers/CJSImportTransformer.js
++++ b/dist/transformers/CJSImportTransformer.js
+@@ -24,7 +24,7 @@ var _Transformer = require('./Transformer'); var _Transformer2 = _interopRequire
+  class CJSImportTransformer extends _Transformer2.default {
+    __init() {this.hadExport = false}
+    __init2() {this.hadNamedExport = false}
+-   __init3() {this.hadDefaultExport = false}
++   __init3() {this.hadDefaultExport = false;this.exportGetters = []}
+   
+ 
+   constructor(
+@@ -55,6 +55,19 @@ var _Transformer = require('./Transformer'); var _Transformer2 = _interopRequire
+     return prefix;
+   }
+ 
++  // RepoGo: getters for local `export {a as b}` clauses, before the module runs, as ES modules bind exports
++  // before evaluation: a clause ahead of its declaration (`export {f}; const f = …`) works, every assignment
++  // to the binding shows (destructuring and for-of too), and reading it early throws as the binding would.
++  // RepoGo: also, as a symbol on exports, the modules re-exported with `export *`: an ES module's star exports are
++  // bound before anything runs, so a cycle back to this module, still running, sees them (module.js links them).
++  getHoistedCode() {
++    const stars = this.importProcessor.getStarExportPaths();
++    const linked = stars.length
++      ? `Object.defineProperty(exports, Symbol.for("repogo.starExports"), {value: ${JSON.stringify(stars)}});`
++      : "";
++    return linked + this.exportGetters.join("");
++  }
++
+   getSuffixCode() {
+     if (this.enableLegacyBabel5ModuleInterop && this.hadDefaultExport && !this.hadNamedExport) {
+       return "\nmodule.exports = exports.default;\n";
+@@ -279,7 +292,10 @@ var _Transformer = require('./Transformer'); var _Transformer2 = _interopRequire
+         this.tokens.tokenAtRelativeIndex(1).type === _types.TokenType.parenL &&
+         this.tokens.tokenAtRelativeIndex(-1).type !== _types.TokenType._new
+       ) {
+-        this.tokens.replaceToken(`${replacement}.call(void 0, `);
++        // RepoGo: Function.prototype's call, not the import's own `.call`: an imported function needn't inherit it
++        // (unified 11's `unified` is a function whose prototype is its Processor's). Still a statement that starts
++        // with a name, as `f.call(…)` was, so a line without a semicolon before it stays its own statement.
++        this.tokens.replaceToken(`Function.prototype.call.call(${replacement}, void 0, `);
+         // Remove the old paren.
+         this.tokens.removeToken();
+         // Balance out the new paren.
+@@ -685,7 +701,9 @@ var _Transformer = require('./Transformer'); var _Transformer2 = _interopRequire
+     this.tokens.removeToken();
+     const needsParens = this.tokens.matches1(_types.TokenType.braceL);
+     if (needsParens) {
+-      this.tokens.appendCode("(");
++      // RepoGo: `;(`, not `(`: in code without semicolons (colorette's), a line that starts with `(` continues the one
++      // before it, which here ends with an export's assignment (`exports.createColors = createColors`), as a call.
++      this.tokens.appendCode(";(");
+     }
+ 
+     let depth = 0;
+@@ -858,7 +876,17 @@ var _Transformer = require('./Transformer'); var _Transformer2 = _interopRequire
+         }
+         const localName = specifierInfo.leftName;
+         const newLocalName = this.importProcessor.getIdentifierReplacement(localName);
+-        exportStatements.push(`exports.${exportedName} = ${newLocalName || localName};`);
++        const key = /^["']/.test(exportedName) ? exportedName : JSON.stringify(exportedName);
++        const getter = `Object.defineProperty(exports, ${key}, {enumerable: true, configurable: true, get: () => ${newLocalName || localName}});`;
++        if (isReExport) {
++          exportStatements.push(`exports.${exportedName} = ${newLocalName || localName};`);
++        } else if (newLocalName && !newLocalName.startsWith("exports.")) {
++          // An imported binding (`_a.b`) is defined where the clause is, as before: its require may not have run
++          // when a cycle reads it early. A getter, not an assignment, so it's live and `export *` can't block it.
++          exportStatements.push(getter);
++        } else {
++          this.exportGetters.push(getter);
++        }
+       }
+ 
+       if (this.tokens.matches1(_types.TokenType.braceR)) {

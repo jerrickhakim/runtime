@@ -1,0 +1,20 @@
+{
+  "name": "nest",
+  "description": "NestJS 11: a module, a controller and an injected service answering a todo API, a server running in your browser on the Node runtime.",
+  "private": true,
+  "main": "src/main.ts",
+  "scripts": {
+    "dev": "node src/main.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.0"
+  }
+}

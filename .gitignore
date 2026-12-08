@@ -1,0 +1,22 @@
+.build/
+.swiftpm/
+node_modules/
+.DS_Store
+.next/
+.runs/
+.vscode/
+packages/runtime/dist/
+packages/git/dist/
+.vercel
+.env*
+.repos/
+
+# Kept on this machine, not in the repo. What they found is in TIMELINE.md and benchmarks/LOG.md.
+benchmarks/*.json
+experiments/
+.plans/
+# Agent tooling: vendored skills, not the project's own
+.agents/
+.claude/skills/diffs
+.claude/skills/trees
+skills-lock.json

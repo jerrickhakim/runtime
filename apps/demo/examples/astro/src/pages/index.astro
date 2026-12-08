@@ -1,0 +1,256 @@
+---
+import '../styles/app.css';
+import { todos } from '../lib/todos';
+
+// Rendered on the server: the list as it is now. The scripts below take over in the page.
+const left = todos.filter((todo) => !todo.done).length;
+const presets: [string, string, object?][] = [
+	['GET', '/api/hello?name=you'],
+	['GET', '/api/todos'],
+	['POST', '/api/todos', { text: 'Sent from Try the API' }],
+	['PATCH', '/api/todos/1', { done: true }],
+	['DELETE', '/api/todos/1'],
+];
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" href="/favicon.svg" />
+		<title>Astro in the browser</title>
+	</head>
+	<body>
+		<main class="page">
+			<header class="hero">
+				<div class="logos">
+					<svg viewBox="0 0 128 128" role="img" aria-label="Astro"><path d="M81.504 9.465c.973 1.207 1.469 2.836 2.457 6.09l21.656 71.136a90.079 90.079 0 0 0-25.89-8.765L65.629 30.28a1.833 1.833 0 0 0-3.52.004L48.18 77.902a90.104 90.104 0 0 0-26.003 8.778l21.758-71.14c.996-3.25 1.492-4.876 2.464-6.083a8.023 8.023 0 0 1 3.243-2.398c1.433-.575 3.136-.575 6.535-.575H71.72c3.402 0 5.105 0 6.543.579a7.988 7.988 0 0 1 3.242 2.402Zm0 0" style="fill: var(--fg)"/><path d="M84.094 90.074c-3.57 3.055-10.696 5.137-18.903 5.137-10.07 0-18.515-3.137-20.754-7.356-.8 2.418-.98 5.184-.98 6.954 0 0-.527 8.675 5.508 14.71a5.671 5.671 0 0 1 5.672-5.671c5.37 0 5.367 4.683 5.363 8.488v.336c0 5.773 3.527 10.719 8.543 12.805a11.62 11.62 0 0 1-1.172-5.098c0-5.508 3.23-7.555 6.988-9.938 2.989-1.894 6.309-4 8.594-8.222a15.513 15.513 0 0 0 1.875-7.41 15.55 15.55 0 0 0-.734-4.735Zm0 0" fill="#bc52ee"/></svg>
+					<span class="plus" aria-hidden="true">+</span>
+					<span class="runtime-mark" role="img" aria-label="Runtime"></span>
+				</div>
+				<h1>Astro in the browser</h1>
+				<p class="lead">Rendered on the server by real Vite on the Node runtime in this tab, with the page's scripts bundled by Vite. Its endpoints answer from here too.</p>
+			</header>
+
+			<section class="card" aria-labelledby="counter-title">
+				<h2 id="counter-title">Counter</h2>
+				<div class="row" id="counter">
+					<button type="button" class="primary" data-count>Count 0</button>
+					<button type="button" disabled data-reset>Reset</button>
+				</div>
+			</section>
+
+			<section class="card" aria-labelledby="todos-title" id="todos">
+				<h2 id="todos-title">Todos <span class="muted" data-left>{left} left</span></h2>
+				<p class="muted">Kept by the server: every change here is a request to <code>/api/todos</code>.</p>
+				<ul class="todos" aria-label="Todos">
+					{todos.map((todo) => (
+						<li class:list={{ done: todo.done }} data-id={todo.id}>
+							<label><input type="checkbox" checked={todo.done} /> {todo.text}</label>
+							<button type="button" class="remove" aria-label={`Delete ${todo.text}`} title="Delete">×</button>
+						</li>
+					))}
+					{todos.length === 0 && <li class="empty">Nothing to do.</li>}
+				</ul>
+				<form class="row">
+					<input placeholder="Something to do" aria-label="Something to do" name="text" />
+					<button class="primary">Add</button>
+				</form>
+			</section>
+
+			<section class="card" aria-labelledby="api-title" id="api">
+				<h2 id="api-title">Try the API</h2>
+				<div class="presets">
+					{presets.map(([method, path, body]) => (
+						<button type="button" data-method={method} data-path={path} data-body={body && JSON.stringify(body, null, 2)}>{method} {path}</button>
+					))}
+				</div>
+				<form class="request">
+					<div class="row">
+						<select aria-label="Method" name="method">
+							{['GET', 'POST', 'PATCH', 'DELETE'].map((method) => <option>{method}</option>)}
+						</select>
+						<input aria-label="Path" name="path" value="/api/hello?name=you" />
+						<button class="primary">Send</button>
+					</div>
+					<textarea aria-label="Body" rows="3" name="body" hidden></textarea>
+				</form>
+				<div class="response" aria-live="polite" hidden>
+					<div class="status"></div>
+					<pre></pre>
+				</div>
+			</section>
+
+			<section class="card" aria-labelledby="stream-title">
+				<h2 id="stream-title">Stream</h2>
+				<p class="muted"><code>/api/stream</code> answers with a web stream: five chunks, half a second apart.</p>
+				<div class="row">
+					<button id="stream" type="button" class="primary">Stream</button>
+					<button id="cancel-stream" type="button" disabled>Stop</button>
+				</div>
+				<ol class="chunks" id="chunks"></ol>
+			</section>
+
+			<section class="card" aria-labelledby="about-title">
+				<h2 id="about-title">About</h2>
+				<dl>
+					<dt>Framework</dt><dd>Astro 7</dd>
+					<dt>Runs on</dt><dd>Vite 8 and Rolldown on the Node runtime, in this tab</dd>
+					<dt>Server</dt><dd><code>src/pages/api/</code>: endpoints, and <code>index.astro</code>'s frontmatter reads the list</dd>
+					<dt>Edit</dt><dd><code>src/pages/index.astro</code>: Vite reloads the page as you save</dd>
+				</dl>
+			</section>
+		</main>
+
+		<script>
+			type Todo = { id: number; text: string; done: boolean };
+			const json = { 'content-type': 'application/json' };
+
+			// The counter: the page's own state, nothing on the server.
+			const counter = document.getElementById('counter')!;
+			const countButton = counter.querySelector<HTMLButtonElement>('[data-count]')!;
+			const resetButton = counter.querySelector<HTMLButtonElement>('[data-reset]')!;
+			let count = 0;
+			const showCount = () => {
+				countButton.textContent = `Count ${count}`;
+				resetButton.disabled = count === 0;
+			};
+			countButton.addEventListener('click', () => (count++, showCount()));
+			resetButton.addEventListener('click', () => ((count = 0), showCount()));
+
+			// The todos, kept by the endpoints in src/pages/api/todos: every change here is a request.
+			const section = document.getElementById('todos')!;
+			const list = section.querySelector('ul')!;
+			const form = section.querySelector('form')!;
+
+			function show(todos: Todo[]) {
+				section.querySelector('[data-left]')!.textContent = `${todos.filter((todo) => !todo.done).length} left`;
+				list.replaceChildren(...todos.map((todo) => {
+					const item = document.createElement('li');
+					item.dataset.id = String(todo.id);
+					item.classList.toggle('done', todo.done);
+					const label = document.createElement('label');
+					const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: todo.done });
+					label.append(box, ` ${todo.text}`);
+					const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'remove', title: 'Delete', textContent: '×' });
+					remove.setAttribute('aria-label', `Delete ${todo.text}`);
+					item.append(label, remove);
+					return item;
+				}));
+				if (!todos.length) list.innerHTML = '<li class="empty">Nothing to do.</li>';
+			}
+
+			async function load() {
+				show(await (await fetch('/api/todos')).json());
+			}
+
+			async function change(path: string, method: string, body?: object) {
+				await fetch(path, { method, headers: json, body: body && JSON.stringify(body) });
+				await load();
+			}
+
+			list.addEventListener('change', (event) => {
+				const box = event.target as HTMLInputElement;
+				change(`/api/todos/${box.closest('li')!.dataset.id}`, 'PATCH', { done: box.checked });
+			});
+			list.addEventListener('click', (event) => {
+				const remove = (event.target as Element).closest('.remove');
+				if (!remove) return;
+				// Shown at once, then sent: the list comes back from the server after.
+				const item = remove.closest('li')!;
+				item.remove();
+				change(`/api/todos/${item.dataset.id}`, 'DELETE');
+			});
+			form.addEventListener('submit', async (event) => {
+				event.preventDefault();
+				const input = form.elements.namedItem('text') as HTMLInputElement;
+				if (!input.value.trim()) return;
+				await change('/api/todos', 'POST', { text: input.value });
+				input.value = '';
+			});
+			// Try the API changes the same list; it says so.
+			window.addEventListener('todos-changed', load);
+
+			// Any request to the app's endpoints, with its status, time and body.
+			const api = document.getElementById('api')!;
+			const request = api.querySelector<HTMLFormElement>('form.request')!;
+			const fields = request.elements as unknown as { method: HTMLSelectElement; path: HTMLInputElement; body: HTMLTextAreaElement };
+			const response = api.querySelector<HTMLElement>('.response')!;
+			const hasBody = () => fields.method.value === 'POST' || fields.method.value === 'PATCH';
+			const showBody = () => (fields.body.hidden = !hasBody());
+			fields.method.addEventListener('change', showBody);
+
+			async function send() {
+				const started = performance.now();
+				const method = fields.method.value;
+				let status: string, detail = '', body: string;
+				try {
+					const reply = await fetch(fields.path.value, { method, headers: json, body: hasBody() ? fields.body.value : undefined });
+					body = await reply.text();
+					try {
+						body = JSON.stringify(JSON.parse(body), null, 2);
+					} catch {}
+					status = `${reply.status} ${reply.statusText}`;
+					detail = `${Math.round(performance.now() - started)} ms · ${reply.headers.get('content-type') ?? 'no content type'}`;
+				} catch (error) {
+					status = 'Failed';
+					body = (error as Error).message;
+				}
+				response.hidden = false;
+				response.querySelector('.status')!.innerHTML = '<strong></strong>';
+				response.querySelector('strong')!.textContent = status;
+				if (detail) response.querySelector('.status')!.append(` · ${detail}`);
+				response.querySelector('pre')!.textContent = body;
+				if (method !== 'GET') window.dispatchEvent(new Event('todos-changed'));
+			}
+
+			request.addEventListener('submit', (event) => (event.preventDefault(), send()));
+			for (const preset of api.querySelectorAll<HTMLButtonElement>('.presets button')) {
+				preset.addEventListener('click', () => {
+					fields.method.value = preset.dataset.method!;
+					fields.path.value = preset.dataset.path!;
+					fields.body.value = preset.dataset.body ?? '';
+					showBody();
+					send();
+				});
+			}
+
+			// Reads /api/stream as it arrives and shows when each chunk got here: one by one, half a second apart, if the
+			// response streams; all at once after about 2.5 s if it's delivered whole.
+			let abort: AbortController | undefined;
+			const streamButton = document.querySelector<HTMLButtonElement>('#stream')!;
+			const stopButton = document.querySelector<HTMLButtonElement>('#cancel-stream')!;
+			const chunks = document.getElementById('chunks')!;
+			const say = (text: string) => chunks.append(Object.assign(document.createElement('li'), { textContent: text }));
+			stopButton.addEventListener('click', () => abort?.abort());
+			streamButton.addEventListener('click', async () => {
+				abort = new AbortController();
+				streamButton.disabled = true;
+				stopButton.disabled = false;
+				chunks.replaceChildren();
+				const started = performance.now();
+				let reader: ReadableStreamDefaultReader<string> | undefined;
+				try {
+					reader = (await fetch('/api/stream', { signal: abort.signal })).body!.pipeThrough(new TextDecoderStream()).getReader();
+					let pending = '';
+					for (;;) {
+						const { done, value } = await reader.read();
+						if (done) break;
+						pending += value;
+						const lines = pending.split('\n');
+						pending = lines.pop()!;
+						for (const line of lines.filter(Boolean)) {
+							say(`chunk ${JSON.parse(line).chunk} arrived at ${Math.round(performance.now() - started)} ms`);
+						}
+					}
+				} catch (error) {
+					say((error as Error).name === 'AbortError' ? 'Stopped' : (error as Error).message);
+				} finally {
+					await reader?.cancel().catch(() => {});
+					streamButton.disabled = false;
+					stopButton.disabled = true;
+				}
+			});
+		</script>
+	</body>
+</html>

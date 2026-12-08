@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>scheduling</title>
+<body style="font:13px ui-monospace,monospace;padding:16px">
+<p id="status">Running…</p>
+<pre id="result"></pre>
+<script>
+  // webview-inactive-scheduling: asks Runtime Lab to open tick.html in four more web views (one 1×1 in the window,
+  // as NodeSiteHost attaches its page, three in no window with each inactive scheduling policy), waits SECONDS, and
+  // marks the end. The views log `tick {json}` each second; run.mjs reads them from the report.
+  const SECONDS = 20
+  webkit.messageHandlers.lab.postMessage({ kind: 'scheduling-probe', path: '/tick.html' })
+  setTimeout(() => {
+    document.getElementById('status').textContent = `Waited ${SECONDS} s`
+    document.getElementById('result').dataset.done = 'true'
+  }, SECONDS * 1000)
+</script>

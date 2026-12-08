@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+/* Light and dark follow the system: Tailwind's dark: variant is prefers-color-scheme. */
+html {
+  color-scheme: light dark;
+  @apply bg-zinc-50 font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+}

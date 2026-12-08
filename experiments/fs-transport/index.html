@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fs-transport</title>
+<body style="font:13px ui-monospace,monospace;padding:16px">
+<p id="status">Running…</p>
+<pre id="result"></pre>
+<script>
+  // Runs worker.js and shows its times. The results also go to the console as `fs-transport {json}`, which Runtime
+  // Lab keeps in its report and bench.mjs reads; #result[data-done] marks the end for the lab's check.
+  const worker = new Worker('worker.js')
+  worker.onmessage = ({ data }) => {
+    if (data.error) return worker.onerror({ message: data.error })
+    const result = { isolated: crossOriginIsolated, userAgent: navigator.userAgent, results: data }
+    console.log(`fs-transport ${JSON.stringify(result)}`)
+    const rows = Object.entries(data).map(([label, one]) => one.refused ? `${label.padEnd(16)} refused: ${one.refused}`
+      : `${label.padEnd(16)} ${one.medianMS.toFixed(3).padStart(9)} ms   p90 ${one.p90MS.toFixed(3)} ms`)
+    document.getElementById('status').textContent = `crossOriginIsolated: ${crossOriginIsolated}`
+    const pre = document.getElementById('result')
+    pre.textContent = rows.join('\n')
+    pre.dataset.done = 'true'
+  }
+  worker.onerror = (event) => {
+    document.getElementById('status').textContent = `Failed: ${event.message}`
+    console.error(`fs-transport failed: ${event.message}`)
+  }
+  worker.postMessage({ isolated: crossOriginIsolated })
+</script>

@@ -1,0 +1,17 @@
+{
+  "name": "astro",
+  "description": "Astro 7 (server rendering, a page that reads the list on the server and endpoints for a todo API) run by real Vite 8 and Rolldown on the Node runtime.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "^7.3.7"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

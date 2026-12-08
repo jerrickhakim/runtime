@@ -1,0 +1,31 @@
+{
+  "name": "@repogo/git",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "RepoGo git in the browser: clone repositories into IndexedDB with isomorphic-git",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./github": {
+      "types": "./dist/github.d.ts",
+      "default": "./dist/github.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@isomorphic-git/lightning-fs": "^4.10.3",
+    "buffer": "^6.0.3",
+    "isomorphic-git": "^1.43.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

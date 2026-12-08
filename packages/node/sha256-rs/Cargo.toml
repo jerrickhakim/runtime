@@ -1,0 +1,21 @@
+[package]
+name = "runtime-sha256"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# createHash('sha256') for the runtime (src/crypto.js), compiled to WebAssembly: RustCrypto's sha2, from
+# TIMELINE.md, "wasm-sha256", measured 2x @noble/hashes in Chromium, 1.4x in WebKit and 1.3x on an iPhone 14 Pro.
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sha2 = "=0.11.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

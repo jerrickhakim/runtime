@@ -1,0 +1,7 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Node runtime session</title>
+<!-- The page @repogo/runtime frames, hidden, on a session's origin: host.js runs the worker, session.js takes the
+     SDK's calls over a port and answers the origin's requests through sw.js. -->
+<script type="module" src="/__repogo/node/runtime/host.js"></script>
+<script type="module" src="/__repogo/node/runtime/session.js"></script>

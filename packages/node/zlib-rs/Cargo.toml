@@ -1,0 +1,21 @@
+[package]
+name = "runtime-zlib"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# zlib's sync calls for the runtime (src/zlib.js), compiled to WebAssembly: flate2 over zlib-rs, from
+# TIMELINE.md, "wasm-zlib", which measured it 2-4x pako's speed on real JavaScript in Chromium and WebKit.
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+flate2 = { version = "=1.1.10", default-features = false, features = ["zlib-rs"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

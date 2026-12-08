@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>OPFS file reads</title><p id="status">Starting…</p>
+<script type="module">
+const id=Math.random().toString(36).slice(2),worker=new Worker('./worker.js',{type:'module'})
+let markers=0
+const mark=id=>{const e=document.createElement('i');e.id=id;document.body.append(e)}
+const timer=setInterval(()=>{if(markers<12)mark(`m${++markers}`)},20000)
+window.finished=new Promise((resolve,reject)=>{
+  worker.onerror=e=>{window.failure=e.message;clearInterval(timer);reject(new Error(e.message))}
+  worker.onmessage=({data})=>{
+    if(data.progress){document.querySelector('#status').textContent=data.progress;return}
+    clearInterval(timer);worker.terminate()
+    if(data.error){window.failure=data.error;document.querySelector('#status').textContent=data.error;console.error(data.error);reject(new Error(data.error));return}
+    window.result=data.result
+    // One raw result per size and mode keeps Runtime Lab's console records below its per-line limit.
+    for(const [size,byMode] of Object.entries(data.result.results))for(const [mode,value] of Object.entries(byMode))console.log('opfs-file-read-case '+JSON.stringify({id,size,mode,value}))
+    // Lab cuts a console line at 8,000 characters: initialization goes on lines of its own, summary is rebuilt.
+    const {results,summary,initialization,...metadata}=data.result
+    for(const item of initialization)console.log('opfs-file-read-init '+JSON.stringify({id,item}))
+    console.log('opfs-file-read-done '+JSON.stringify({id,...metadata}))
+    while(markers<12)mark(`m${++markers}`)
+    mark('done');document.querySelector('#status').textContent='Passed';resolve(data.result)
+  }
+})
+window.finished.catch(()=>{})
+</script>

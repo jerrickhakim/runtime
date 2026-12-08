@@ -1,0 +1,36 @@
+{
+  "name": "styled-jsx",
+  "source": "export default function Page(){return <div><style jsx>{`div { color: red; }`}</style>Hello</div>}",
+  "options": {
+    "filename": "/project/src/app/page.tsx",
+    "swcrc": false,
+    "configFile": false,
+    "sourceMaps": true,
+    "jsc": {
+      "parser": {
+        "syntax": "typescript",
+        "tsx": true
+      },
+      "target": "es2022",
+      "transform": {
+        "react": {
+          "runtime": "automatic",
+          "development": true,
+          "refresh": false
+        }
+      }
+    },
+    "module": {
+      "type": "es6"
+    },
+    "isDevelopment": true,
+    "disableNextSsg": true,
+    "styledJsx": true
+  },
+  "expectError": false,
+  "expected": {
+    "code": "import { jsxDEV as _jsxDEV } from \"react/jsx-dev-runtime\";\nimport _JSXStyle from \"styled-jsx/style\";\nexport default function Page() {\n    return /*#__PURE__*/ _jsxDEV(\"div\", {\n        className: \"jsx-5840a7f881310f54\",\n        children: [\n            /*#__PURE__*/ _jsxDEV(_JSXStyle, {\n                id: \"5840a7f881310f54\",\n                children: \"div.jsx-5840a7f881310f54{color:red}\"\n            }, void 0, false, void 0, this),\n            \"Hello\"\n        ]\n    }, void 0, true, {\n        fileName: \"/project/src/app/page.tsx\",\n        lineNumber: 1,\n        columnNumber: 39\n    }, this);\n}\n",
+    "map": "{\"version\":3,\"sources\":[\"/project/src/app/page.tsx\"],\"sourcesContent\":[\"export default function Page(){return <div><style jsx>{`div { color: red; }`}</style>Hello</div>}\"],\"names\":[\"Page\",\"div\"],\"mappings\":\";;AAAA,eAAe,SAASA;IAAO,qBAAO,QAACC;;;;;;;YAA8C;;;;;;;AAAW\"}",
+    "diagnostics": []
+  }
+}

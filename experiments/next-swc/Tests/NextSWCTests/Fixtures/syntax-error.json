@@ -1,0 +1,32 @@
+{
+  "name": "syntax-error",
+  "source": "export const x: = ;",
+  "options": {
+    "filename": "/project/src/app/page.tsx",
+    "swcrc": false,
+    "configFile": false,
+    "sourceMaps": true,
+    "jsc": {
+      "parser": {
+        "syntax": "typescript",
+        "tsx": true
+      },
+      "target": "es2022",
+      "transform": {
+        "react": {
+          "runtime": "automatic",
+          "development": true,
+          "refresh": false
+        }
+      }
+    },
+    "module": {
+      "type": "es6"
+    },
+    "isDevelopment": true,
+    "disableNextSsg": true
+  },
+  "expectError": true,
+  "expectedError": "Error:   x Unexpected token `=`. Expected an identifier, void, yield, null, await, break, a string literal, a numeric literal, true, false, `, -, import, this, typeof, {, [, (",
+  "errorContains": "Unexpected token"
+}

@@ -1,0 +1,28 @@
+/* TreeApp's colors and radii, from pierrecomputer/pierre's apps/docs/app/globals.css, under its own `.light` or `.dark`
+   only. Its classes are the demo's Tailwind (app/globals.css), whose `accent`, `muted`, `popover` and `destructive`
+   read these here; the radii override Tailwind's own `--radius-*`, which its `rounded-*` classes read. */
+.light,
+.dark {
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+}
+
+.light {
+  --tree-app-popover: oklch(1 0 0);
+  --tree-app-popover-foreground: oklch(0.145 0 0);
+  --tree-app-accent: oklch(0.97 0 0);
+  --tree-app-accent-foreground: oklch(0.205 0 0);
+  --tree-app-muted: oklch(0.97 0 0);
+  --tree-app-destructive: oklch(0.577 0.245 27.325);
+}
+
+.dark {
+  --tree-app-popover: oklch(0.205 0 0);
+  --tree-app-popover-foreground: oklch(0.985 0 0);
+  --tree-app-accent: oklch(0.269 0 0);
+  --tree-app-accent-foreground: oklch(0.985 0 0);
+  --tree-app-muted: oklch(0.269 0 0);
+  --tree-app-destructive: oklch(0.704 0.191 22.216);
+}

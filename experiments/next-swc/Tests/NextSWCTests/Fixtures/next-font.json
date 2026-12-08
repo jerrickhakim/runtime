@@ -1,0 +1,42 @@
+{
+  "name": "next-font",
+  "source": "import { Geist } from \"next/font/google\"; export const font = Geist({subsets:[\"latin\"]});",
+  "options": {
+    "filename": "/project/src/app/page.tsx",
+    "swcrc": false,
+    "configFile": false,
+    "sourceMaps": true,
+    "jsc": {
+      "parser": {
+        "syntax": "typescript",
+        "tsx": true
+      },
+      "target": "es2022",
+      "transform": {
+        "react": {
+          "runtime": "automatic",
+          "development": true,
+          "refresh": false
+        }
+      }
+    },
+    "module": {
+      "type": "es6"
+    },
+    "isDevelopment": true,
+    "disableNextSsg": true,
+    "fontLoaders": {
+      "fontLoaders": [
+        "next/font/google",
+        "next/font/local"
+      ],
+      "relativeFilePathFromRoot": "src/app/page.tsx"
+    }
+  },
+  "expectError": false,
+  "expected": {
+    "code": "import font from 'next/font/google/target.css?{\"path\":\"src/app/page.tsx\",\"import\":\"Geist\",\"arguments\":[{\"subsets\":[\"latin\"]}],\"variableName\":\"font\"}';\nexport { font };\n",
+    "map": "{\"version\":3,\"sources\":[\"/project/src/app/page.tsx\"],\"sourcesContent\":[\"import { Geist } from \\\"next/font/google\\\"; export const font = Geist({subsets:[\\\"latin\\\"]});\"],\"names\":[\"font\"],\"mappings\":\"OAAuDA;SAAAA\"}",
+    "diagnostics": []
+  }
+}

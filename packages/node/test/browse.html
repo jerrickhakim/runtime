@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Next.js in the runtime</title>
+<style>
+  body { margin: 0; font: 13px -apple-system, system-ui; }
+  header { padding: 8px 12px; border-bottom: 1px solid #ddd; color: #555; }
+  iframe { border: 0; width: 100%; height: calc(100vh - 36px); display: block; }
+</style>
+<header id="status">Starting Next.js in a Web Worker…</header>
+<iframe id="app" hidden></iframe>
+<script type="module">
+  // Next.js served by the runtime, in a frame: Next runs in the worker (as `next start` does, or `next dev`
+  // with `?dev`), and
+  // browse-sw.js hands the frame's requests to it. With `?post`, reports what the frame loaded to
+  // nodefs-serve's /__test/report, and every request it served or is still waiting on.
+  const status = document.getElementById('status')
+  const frame = document.getElementById('app')
+  const query = new URLSearchParams(location.search)
+  const worker = new Worker('/test/worker.js?cache', { type: 'module' })
+  const channel = new BroadcastChannel('repogo-next')
+  let served = 0
+
+  // A request from the Service Worker, to Next in the worker; the answer goes back the same way.
+  const pending = new Map() // id → url, for the report
+  channel.onmessage = ({ data }) => {
+    pending.set(data.id, `${data.request.method} ${data.request.url}`)
+    worker.postMessage({ type: 'request', id: data.id, request: data.request })
+  }
+  const started = new Promise((resolve, reject) => {
+    worker.onerror = (event) => reject(new Error(event.message || 'the worker failed to start'))
+    worker.onmessage = ({ data }) => {
+      if (data.type === 'started') return data.error ? reject(new Error(data.error)) : resolve(data.seconds)
+      if (data.type === 'response') {
+        served++
+        answered.push(`${data.response.status ?? 'error'} ${pending.get(data.id)}`)
+        pending.delete(data.id)
+        status.textContent = `${query.has('dev') ? 'next dev' : 'Next.js'} running in a Web Worker, started in ${startSeconds.toFixed(1)} s · ${served} requests served`
+        channel.postMessage({ id: data.id, response: data.response })
+      }
+    }
+  })
+  let startSeconds = 0
+  const answered = []
+
+  try {
+    await navigator.serviceWorker.register('/browse-sw.js', { scope: '/' })
+    await navigator.serviceWorker.ready
+    worker.postMessage({ type: 'start-next', dev: query.has('dev') })
+    startSeconds = await started
+    status.textContent = `${query.has('dev') ? 'next dev' : 'Next.js'} running in a Web Worker, started in ${startSeconds.toFixed(1)} s; compiling the page…`
+    frame.hidden = false
+    frame.src = '/'
+    // With `?post`, report what the frame shows `?wait` seconds (20 by default) after it was asked for, and
+    // what's still unanswered.
+    if (query.has('post')) {
+      setTimeout(() => {
+        const page = frame.contentDocument
+        const report = {
+          title: page?.title,
+          heading: page?.querySelector('h1')?.textContent ?? null,
+          readyState: page?.readyState,
+          stylesheets: page?.styleSheets.length,
+          bodyFont: page?.body && getComputedStyle(page.body).fontFamily,
+          scripts: page?.scripts.length,
+          nextRouter: Boolean(frame.contentWindow?.next?.router),
+          answered,
+          pending: [...pending.values()],
+          startSeconds,
+          userAgent: navigator.userAgent,
+        }
+        fetch('/__test/report', { method: 'POST', body: JSON.stringify(report) })
+      }, Number(query.get('wait') ?? 20) * 1000)
+    }
+  } catch (error) {
+    status.textContent = `Failed: ${error.message}`
+    if (query.has('post')) fetch('/__test/report', { method: 'POST', body: JSON.stringify({ error: error.message }) })
+  }
+</script>

@@ -1,0 +1,35 @@
+{
+  "name": "tsx",
+  "source": "export default function Page() { return <main>Hello 👋</main> }",
+  "options": {
+    "filename": "/project/src/app/page.tsx",
+    "swcrc": false,
+    "configFile": false,
+    "sourceMaps": true,
+    "jsc": {
+      "parser": {
+        "syntax": "typescript",
+        "tsx": true
+      },
+      "target": "es2022",
+      "transform": {
+        "react": {
+          "runtime": "automatic",
+          "development": true,
+          "refresh": false
+        }
+      }
+    },
+    "module": {
+      "type": "es6"
+    },
+    "isDevelopment": true,
+    "disableNextSsg": true
+  },
+  "expectError": false,
+  "expected": {
+    "code": "import { jsxDEV as _jsxDEV } from \"react/jsx-dev-runtime\";\nexport default function Page() {\n    return /*#__PURE__*/ _jsxDEV(\"main\", {\n        children: \"Hello 👋\"\n    }, void 0, false, {\n        fileName: \"/project/src/app/page.tsx\",\n        lineNumber: 1,\n        columnNumber: 41\n    }, this);\n}\n",
+    "map": "{\"version\":3,\"sources\":[\"/project/src/app/page.tsx\"],\"sourcesContent\":[\"export default function Page() { return <main>Hello 👋</main> }\"],\"names\":[\"Page\",\"main\"],\"mappings\":\";AAAA,eAAe,SAASA;IAAS,qBAAO,QAACC;kBAAK;;;;;;AAAgB\"}",
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,108 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: 12px;
+}
+
+.tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.tabs button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs > button[role='tab'],
+.tab > button[role='tab'] {
+  padding: 0 10px;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.tabs button[aria-selected='true'] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}
+
+.tab {
+  display: flex;
+  align-items: stretch;
+}
+
+.close {
+  padding: 0 6px 0 0;
+  opacity: 0.5;
+}
+
+.close:hover,
+.add:hover {
+  color: var(--fg);
+  opacity: 1;
+}
+
+.add {
+  padding: 0 10px;
+  font-size: 15px !important;
+}
+
+.views {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+}
+
+.view[hidden] {
+  display: none;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 6px 0 6px 10px;
+  background: var(--card);
+}
+
+.xterm {
+  flex: 1;
+  min-height: 0;
+}
+
+.note {
+  margin: 0;
+  padding: 6px 10px 6px 0;
+  color: var(--muted);
+}
+
+.empty {
+  padding: 12px;
+  color: var(--muted);
+}
+
+.empty button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--fg);
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+}

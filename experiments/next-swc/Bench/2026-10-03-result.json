@@ -1,0 +1,74 @@
+{
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "next": "16.3.8",
+  "parityCases": 11,
+  "warmRunsPerFixture": 30,
+  "nativeProcessSeconds": 0.9347325830003683,
+  "wasmInitializationMS": 38.25833299999999,
+  "note": "Mac only. Native timing includes Swift JSON/C bridging; WASM uses Node. Not iPhone/WebKit or total Next startup.",
+  "results": [
+    {
+      "fixture": "client-component",
+      "sourceBytes": 159,
+      "nativeSwiftMedianMS": 0.311188,
+      "wasmNodeMedianMS": 0.2757294999999971,
+      "ratio": 0.8860544108384547
+    },
+    {
+      "fixture": "dynamic-import",
+      "sourceBytes": 111,
+      "nativeSwiftMedianMS": 0.278271,
+      "wasmNodeMedianMS": 0.21216650000000925,
+      "ratio": 0.7624456015898504
+    },
+    {
+      "fixture": "next-font",
+      "sourceBytes": 89,
+      "nativeSwiftMedianMS": 0.232063,
+      "wasmNodeMedianMS": 0.1617289999999798,
+      "ratio": 0.6969185091978464
+    },
+    {
+      "fixture": "pages-ssg",
+      "sourceBytes": 117,
+      "nativeSwiftMedianMS": 0.2004165,
+      "wasmNodeMedianMS": 0.16735449999998764,
+      "ratio": 0.8350335426473751
+    },
+    {
+      "fixture": "server-action",
+      "sourceBytes": 79,
+      "nativeSwiftMedianMS": 0.1804785,
+      "wasmNodeMedianMS": 0.16806249999999068,
+      "ratio": 0.9312051019927066
+    },
+    {
+      "fixture": "styled-jsx",
+      "sourceBytes": 97,
+      "nativeSwiftMedianMS": 0.27639600000000003,
+      "wasmNodeMedianMS": 0.17324999999999588,
+      "ratio": 0.6268180436764492
+    },
+    {
+      "fixture": "tsx",
+      "sourceBytes": 65,
+      "nativeSwiftMedianMS": 0.13152049999999998,
+      "wasmNodeMedianMS": 0.16399999999998727,
+      "ratio": 1.2469538969209157
+    },
+    {
+      "fixture": "typescript",
+      "sourceBytes": 63,
+      "nativeSwiftMedianMS": 0.11997900000000002,
+      "wasmNodeMedianMS": 0.1604169999999954,
+      "ratio": 1.3370423157385491
+    },
+    {
+      "fixture": "large-tsx",
+      "sourceBytes": 40169,
+      "nativeSwiftMedianMS": 5.3147915,
+      "wasmNodeMedianMS": 6.310479500000015,
+      "ratio": 1.1873428148592498
+    }
+  ]
+}

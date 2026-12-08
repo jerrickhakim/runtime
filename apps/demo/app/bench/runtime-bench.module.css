@@ -1,0 +1,67 @@
+/* The bench runner: the log and the app fill the frame, stacked when narrow, as rounded cards without borders. */
+.runner {
+  --card: #fff;
+  --muted: #6b7280;
+  height: 100vh;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+@media (prefers-color-scheme: dark) {
+  .runner {
+    --card: #141414;
+    --muted: #9ca3af;
+  }
+}
+
+.panes {
+  display: grid;
+  height: 100%;
+  gap: 16px;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+
+.log,
+.frame,
+.placeholder {
+  height: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: var(--card);
+  box-sizing: border-box;
+}
+
+.log {
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+}
+
+.frame {
+  width: 100%;
+  background: #fff;
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+/* The app's pane: the frame on show, and a newer one loading hidden over it. */
+.stage {
+  position: relative;
+  height: 100%;
+}
+
+.stage > * {
+  position: absolute;
+  inset: 0;
+}
+
+.loading {
+  visibility: hidden;
+}
