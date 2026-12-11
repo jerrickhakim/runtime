@@ -6,6 +6,9 @@ const sessionPath = '/__repogo/node/runtime/session.html'
 // How long a page's body may go without a byte once its headers came. Streamed pages pause while a server
 // component waits; a minute of nothing is a stalled response.
 const PAGE_IDLE_MS = 60000
+// The embedder policy an isolated session's pages carry (below). Chromium-based browsers say Chrome/ in their
+// user agent (Edge, Opera and Brave too); Chrome on iOS says CriOS and is WebKit underneath.
+const COEP = /Chrome\/|Chromium\//.test(self.navigator.userAgent) ? 'credentialless' : 'require-corp'
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
@@ -93,9 +96,12 @@ async function forward(request, url) {
     out.append(name, key === 'content-security-policy' ? framable(value) : value)
   }
   // In a cross-origin isolated session (session.js says), the app's pages carry the headers that let an isolated
-  // page frame them: credentialless, so a page's cross-origin images and fonts still load, without cookies.
+  // page frame them: credentialless where the browser has it, so a page's cross-origin images and fonts still load,
+  // without cookies. WebKit doesn't: Safari 27.3 blocks a framed page that says credentialless ("Navigation was
+  // blocked by Cross-Origin-Embedder-Policy") and the preview waits on its loader forever, so WebKit (Safari, and
+  // every browser on iOS) gets require-corp.
   if (response.isolated) {
-    out.set('Cross-Origin-Embedder-Policy', 'credentialless')
+    out.set('Cross-Origin-Embedder-Policy', COEP)
     out.set('Cross-Origin-Resource-Policy', 'cross-origin')
   }
   if ([101, 204, 205, 304].includes(response.status) || request.method === 'HEAD') {
