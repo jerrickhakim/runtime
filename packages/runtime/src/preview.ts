@@ -3,7 +3,8 @@
 // (its shell has content to show) and `repogo-hmr` (its dev server's HMR socket is open). It asks a page to go back
 // or forward (`repogo-history`), and to apply a rebuild it missed while hydrating (`repogo-hmr-catch-up`).
 // Until the app has content, the frame shows the runtime's loader (loader.html, the page RepoGo's app shows), told
-// what's happening by `repogo-loader` messages.
+// what's happening by `repogo-loader` messages. A first page that hasn't shown after `stallAfter` turns the loader to
+// say so, with a Reload it answers with `repogo-loader-reload`, so a stuck page is never a loader that spins forever.
 import { RuntimeError } from './errors.js'
 import type { Preview, PreviewEvents, PreviewOptions, PreviewStatus } from './types.js'
 
@@ -12,6 +13,9 @@ const LOADER = '/__repogo/node/runtime/loader.html'
 // A page's HMR socket opens as it hydrates, within seconds of its load. After this long without one it has none
 // (no HMR, or its socket failed), and an edit loads the page again at once.
 const HYDRATION_MS = 10_000
+// A first page that hasn't shown by now is stuck more often than slow: a cold Next.js compile of a big app on a
+// phone takes 10–30 s.
+const STALL_MS = 45_000
 
 /** What the loader shows, as loader.html takes it (it words it). */
 export type LoaderState =
@@ -19,6 +23,7 @@ export type LoaderState =
   | { phase: 'starting'; command?: string; next?: boolean }
   | { phase: 'loading'; path: string; next?: boolean }
   | { phase: 'failed'; message: string }
+  | { phase: 'stalled'; path: string; seconds: number; next?: boolean }
 
 interface Shown {
   frame: HTMLIFrameElement
@@ -43,7 +48,9 @@ export class SessionPreview implements Preview {
   /** The loader, until the first page has content. */
   #loader: HTMLIFrameElement | null = null
   #loaderState: LoaderState = { phase: 'starting' }
-  #listeners: { [E in keyof PreviewEvents]: Set<(detail: PreviewEvents[E]) => void> } = { navigate: new Set(), update: new Set(), status: new Set() }
+  #listeners: { [E in keyof PreviewEvents]: Set<(detail: PreviewEvents[E]) => void> } = { navigate: new Set(), update: new Set(), status: new Set(), stalled: new Set() }
+  /** Runs when the first page has taken `stallAfter` without showing. */
+  #stallTimer: ReturnType<typeof setTimeout> | null = null
   #listening = false
 
   constructor(origin: string) {
@@ -92,6 +99,7 @@ export class SessionPreview implements Preview {
   }
 
   detach() {
+    this.#clearStall()
     for (const shown of [this.#shown, this.#next]) shown?.frame.remove()
     this.#loader?.remove()
     this.#loader = null
@@ -126,7 +134,18 @@ export class SessionPreview implements Preview {
 
   reload() {
     if (!this.#base || !this.#target) return
-    this.#show(this.url ?? this.#base)
+    const url = this.url ?? this.#base
+    if (this.#loader && this.#loaderState.phase === 'stalled') {
+      const { path, next } = this.#loaderState
+      this.progress({ phase: 'loading', path, next: next === true })
+    }
+    // Nothing has shown yet: the stuck frame goes, and the new one is the first, so two loads don't compete.
+    if (this.#loader) {
+      for (const shown of [this.#shown, this.#next]) shown?.frame.remove()
+      this.#shown = null
+      this.#next = null
+    }
+    this.#show(url)
   }
 
   on<E extends keyof PreviewEvents>(event: E, listener: (detail: PreviewEvents[E]) => void): () => void {
@@ -237,6 +256,29 @@ export class SessionPreview implements Preview {
     })
     frame.src = url
     target.append(frame)
+    if (this.#loader) this.#watchStall(url)
+  }
+
+  // While the loader holds the first page's place: after `stallAfter`, it says the page is stuck.
+  #watchStall(url: string) {
+    this.#clearStall()
+    const after = this.#options.stallAfter ?? STALL_MS
+    if (after <= 0) return
+    const started = performance.now()
+    this.#stallTimer = setTimeout(() => {
+      this.#stallTimer = null
+      if (!this.#loader || this.#status === 'ready') return
+      const path = new URL(url).pathname
+      const seconds = Math.round((performance.now() - started) / 1000)
+      const next = 'next' in this.#loaderState && this.#loaderState.next === true
+      this.progress({ phase: 'stalled', path, seconds, next })
+      this.#emit('stalled', { path, seconds })
+    }, after)
+  }
+
+  #clearStall() {
+    if (this.#stallTimer) clearTimeout(this.#stallTimer)
+    this.#stallTimer = null
   }
 
   #reveal(shown: Shown) {
@@ -249,6 +291,7 @@ export class SessionPreview implements Preview {
       if (at) this.#emit('navigate', { url: at.href, title: at.title })
     }
     if (shown !== this.#shown) return
+    this.#clearStall()
     if (this.#loader) {
       this.#loader.remove()
       this.#loader = null
@@ -263,6 +306,10 @@ export class SessionPreview implements Preview {
   }
 
   #receive = (event: MessageEvent) => {
+    if (this.#loader && event.source === this.#loader.contentWindow) {
+      if ((event.data as { type?: string })?.type === 'repogo-loader-reload') this.reload()
+      return
+    }
     if (event.origin !== this.#origin) return
     const shown = [this.#shown, this.#next].find((one) => one && event.source === one.frame.contentWindow)
     if (!shown) return

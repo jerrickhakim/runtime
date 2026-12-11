@@ -32,6 +32,13 @@
   @media (prefers-reduced-motion: reduce) { #action { animation: none; background: none; color: var(--muted); } }
   /* A start that failed: the reason, still. */
   #action.failed { max-width: 520px; font-weight: 400; animation: none; background: none; color: var(--muted); }
+  /* A first page that hasn't come: what it's waiting on, still, and a way to ask again. */
+  #action.stalled { max-width: 320px; font-weight: 500; animation: none; background: none; color: var(--muted); }
+  #reload {
+    font: inherit; font-weight: 600; color: var(--text); background: var(--tile);
+    border: 0; border-radius: 999px; padding: 10px 20px; cursor: pointer;
+  }
+  #reload[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -40,6 +47,7 @@
     <img src="/__repogo/node/runtime/icon.svg" alt="RepoGo" />
   </picture>
   <div id="action"></div>
+  <button id="reload" type="button" hidden>Reload</button>
   <script type="application/json" id="state">__STATE__</script>
 <script>
   // The page is told what's happening as facts, and words them here, for the app and the SDK alike:
@@ -47,13 +55,20 @@
   //   { phase: 'starting', command: 'bun run dev', next }   the dev server is starting (`next`: a Next.js app)
   //   { phase: 'loading', path: '/about', next }            it listens; the page compiles (Next) or loads
   //   { phase: 'failed', message }                          the SDK's start failed (the app shows its own page)
+  //   { phase: 'stalled', path, seconds, next }             the first page hasn't shown after `seconds`: Reload
+  //                                                         asks the parent to load it again (repogo-loader-reload)
   // NodeSites fills in the first state (#state) and answers /__repogo/node/status with the next, plus `ready`, until
   // the page is ready, then the loader reloads: the app keeps the finished page for that reload. Served as it is,
   // without a state, the page waits for its parent's `repogo-loader` messages (@repogo/runtime's preview).
   const action = document.getElementById('action')
+  const reload = document.getElementById('reload')
+  reload.addEventListener('click', () => parent.postMessage({ type: 'repogo-loader-reload' }, '*'))
   function show(state) {
-    action.className = state.phase === 'failed' ? 'failed' : ''
-    action.textContent = state.phase === 'installing' ? 'Installing packages'
+    action.className = state.phase === 'failed' || state.phase === 'stalled' ? state.phase : ''
+    reload.hidden = state.phase !== 'stalled'
+    action.textContent = state.phase === 'stalled'
+      ? `${state.next ? 'Compiling' : 'Loading'} ${state.path || '/'} is taking longer than it should (${state.seconds} s). The console shows where it got to.`
+      : state.phase === 'installing' ? 'Installing packages'
       : state.phase === 'starting' ? (state.next ? 'Starting Next.js' : `Starting ${state.command || 'the dev server'}`)
       : state.phase === 'loading' ? `${state.next ? 'Compiling' : 'Loading'} ${state.path || '/'}`
       : state.phase === 'failed' ? String(state.message || "The app didn't start").split('\n')[0]

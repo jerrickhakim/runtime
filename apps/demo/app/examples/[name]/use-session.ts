@@ -63,6 +63,11 @@ export function useSession(siteURL: string, files: () => Record<string, string |
       shown.on('navigate', sync)
       shown.on('status', sync)
       shown.on('update', sync)
+      // A first page that hasn't shown: the console says so, beside the lines that say how far it got.
+      shown.on('stalled', ({ path, seconds }) => {
+        logs?.note(`${path} hasn't shown after ${seconds} s. The lines above show how far it got; Reload in the preview asks again.`, 'warn')
+        if (!ended) setStatus(`${path} hasn't shown after ${seconds} s`)
+      })
 
       let summary = ''
       let command = '' // the dev server's, from bootstrap's first `starting` status
@@ -83,7 +88,8 @@ export function useSession(siteURL: string, files: () => Record<string, string |
       const path = lastURL.current ? new URL(lastURL.current).pathname + new URL(lastURL.current).search : '/'
       const { dev } = await created.bootstrap({
         preview: target,
-        previewOptions: { path, title },
+        // `?stallAfter=<ms>` on the page shortens the stuck-page wait, for the tests (preview.spec.ts).
+        previewOptions: { path, title, ...stallAfter() },
         onStatus: ({ status, detail }) => {
           if (ended) return
           if (status === 'starting' && !command) command = detail
@@ -132,4 +138,10 @@ export function useSession(siteURL: string, files: () => Record<string, string |
     container: useCallback((element: HTMLElement | null) => setTarget(element), []),
     restart: () => setRun((count) => count + 1),
   }
+}
+
+/** The page's `?stallAfter=<ms>`, as the preview's option, for tests that need a first page to count as stuck. */
+function stallAfter(): { stallAfter?: number } {
+  const value = Number(new URLSearchParams(location.search).get('stallAfter'))
+  return Number.isFinite(value) && value > 0 ? { stallAfter: value } : {}
 }

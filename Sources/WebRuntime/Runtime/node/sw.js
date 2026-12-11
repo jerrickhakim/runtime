@@ -3,6 +3,9 @@
 // own, which hands it to the runtime with repogoStreamOpen. Bodies travel as bytes; the response's are moved, not
 // copied. The runtime's own routes (/__repogo/) go to the network.
 const sessionPath = '/__repogo/node/runtime/session.html'
+// How long a page's body may go without a byte once its headers came. Streamed pages pause while a server
+// component waits; a minute of nothing is a stalled response.
+const PAGE_IDLE_MS = 60000
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
@@ -32,7 +35,7 @@ async function forward(request, url) {
   const { port1, port2 } = new MessageChannel()
   let controller, pullDone, resolveHead, rejectHead, closed = false
   const head = new Promise((resolve, reject) => { resolveHead = resolve; rejectHead = reject })
-  const cleanup = () => { closed = true; clearTimeout(timeout); request.signal.removeEventListener('abort', abort); port1.close() }
+  const cleanup = () => { closed = true; clearTimeout(timeout); clearTimeout(idle); request.signal.removeEventListener('abort', abort); port1.close() }
   const cancel = () => { port1.postMessage({ type: 'cancel' }); cleanup(); pullDone?.() }
   const abort = () => {
     const error = new Error('Request aborted')
@@ -51,11 +54,22 @@ async function forward(request, url) {
     controller.error(error)
     cancel()
   }, 120000)
+  // A page's body that stops coming ends the load, so the frame finishes (and the preview can say so) instead of
+  // waiting forever. Only for pages: an API's stream, an event stream or a long poll may go quiet on purpose.
+  let idle = null
+  const quiet = () => {
+    if (request.mode !== 'navigate') return
+    clearTimeout(idle)
+    idle = setTimeout(() => {
+      controller.error(new Error(`The page stopped coming: nothing for ${PAGE_IDLE_MS / 1000} s`))
+      cancel()
+    }, PAGE_IDLE_MS)
+  }
   request.signal.addEventListener('abort', abort, { once: true })
   port1.onmessage = ({ data }) => {
     if (closed) return
-    if (data.type === 'headers') { clearTimeout(timeout); resolveHead(data); return }
-    if (data.type === 'chunk') controller.enqueue(data.body)
+    if (data.type === 'headers') { clearTimeout(timeout); resolveHead(data); quiet(); return }
+    if (data.type === 'chunk') { controller.enqueue(data.body); quiet() }
     if (data.type === 'end') { controller.close(); cleanup() }
     if (data.type === 'error') {
       const error = new Error(data.error)

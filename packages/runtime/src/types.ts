@@ -166,6 +166,11 @@ export interface PreviewEvents {
   /** A file changed and the page shows it: in place through the dev server's HMR, or by loading the page again. */
   update: { kind: 'hmr' | 'reload' }
   status: { status: PreviewStatus }
+  /**
+   * The first page hasn't shown after `stallAfter` (the loader says so, and offers to load it again). `path` is the
+   * page asked for; `seconds`, how long it has waited. The page may still come: this is a diagnosis, not a failure.
+   */
+  stalled: { path: string; seconds: number }
 }
 
 export interface PreviewOptions {
@@ -175,6 +180,11 @@ export interface PreviewOptions {
   title?: string
   /** The frame's `sandbox`; "allow-scripts allow-same-origin allow-forms allow-modals" by default. */
   sandbox?: string
+  /**
+   * How long the first page may take to show, in ms, before the loader says it's stuck and offers a reload, and
+   * `stalled` fires: 45 s by default; 0 never.
+   */
+  stallAfter?: number
 }
 
 /**

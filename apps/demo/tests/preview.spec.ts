@@ -58,3 +58,33 @@ test('back and forward follow the app\'s router', async ({ page }) => {
   await page.getByRole('button', { name: 'Forward', exact: true }).click()
   await expect(address).toHaveValue('http://next-app.localhost:3000/?view=2')
 })
+
+// A first page that doesn't show in time turns the loader to say so, with a Reload that asks again: never a spinner
+// that waits forever. `?stallAfter=1000` makes next-app's normal first compile count as stuck.
+test('a first page that takes too long says so, and Reload asks again', async ({ page }) => {
+  test.setTimeout(240_000)
+  await page.goto('/examples/next-app?stallAfter=1000')
+  const loader = page.frameLocator('.preview-app iframe[data-repogo-loader]')
+  await expect(loader.getByText('is taking longer than it should')).toBeVisible({ timeout: 150_000 })
+  await expect(page.getByText(/hasn't shown after \d+ s\. The lines above/)).toBeVisible()
+  await loader.getByRole('button', { name: 'Reload' }).click()
+  await expect(app(page).getByRole('heading', { name: 'Next.js in the browser' })).toBeVisible({ timeout: 150_000 })
+  await expect(page.locator('.preview-app iframe[data-repogo-loader]')).toHaveCount(0)
+})
+
+// A real GitHub repo, a Nextra site, opened cold (cloned, installed, compiled) and then warm (the page loaded again,
+// with the browser's clone and package cache kept). It once stalled on "Compiling /" on an iPhone. Opt in with
+// TEST_GITHUB=1: it clones from GitHub.
+test('a Nextra portfolio from GitHub opens cold and again warm', async ({ page }) => {
+  test.skip(!process.env.TEST_GITHUB, 'clones from GitHub: set TEST_GITHUB=1')
+  test.setTimeout(600_000)
+  const posts = (frame: ReturnType<typeof app>) => frame.getByRole('link', { name: 'Posts' }).first()
+  for (const run of ['cold', 'warm']) {
+    if (run === 'cold') await page.goto('/vercel/nextjs-portfolio-starter')
+    else await page.reload()
+    await expect(posts(app(page)), `${run}: the home page`).toBeVisible({ timeout: 300_000 })
+    await posts(app(page)).click()
+    await expect(app(page).getByRole('heading').first(), `${run}: Posts`).toBeVisible({ timeout: 120_000 })
+    await expect(page.locator('.preview-app iframe[data-repogo-loader]')).toHaveCount(0)
+  }
+})
