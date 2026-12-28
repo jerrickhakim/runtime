@@ -73910,6 +73910,15 @@ function memory(transport, { persist, persistBatch, copies = null } = {}) {
       throw new Refusal(answerValue(response).code);
     return response.body;
   }
+  function* children(path3) {
+    const prefix = path3 === "/" ? "/" : path3 + "/";
+    for (const key of entries.keys()) {
+      if (key.length <= prefix.length || key.charCodeAt(prefix.length - 1) !== 47)
+        continue;
+      if (key.startsWith(prefix) && key.indexOf("/", prefix.length) === -1)
+        yield key;
+    }
+  }
   function names(path3) {
     const found = new Set;
     if (reachesBelow(path3) && !opaque.has(path3)) {
@@ -73918,9 +73927,8 @@ function memory(transport, { persist, persistBatch, copies = null } = {}) {
         for (const { name } of answerValue(response))
           found.add(name);
     }
-    for (const key of entries.keys())
-      if (key !== "/" && parentOf(key) === path3)
-        found.add(key.slice(key.lastIndexOf("/") + 1));
+    for (const key of children(path3))
+      found.add(key.slice(path3 === "/" ? 1 : path3.length + 1));
     for (const name of [...found]) {
       const child = joinPath(path3, name);
       if (removed.has(child) && !entries.has(child))
@@ -73971,9 +73979,8 @@ function memory(transport, { persist, persistBatch, copies = null } = {}) {
           for (const { name, type } of answerValue(response))
             types2.set(name, type);
       }
-      for (const [key, entry] of entries) {
-        if (key !== "/" && parentOf(key) === path3)
-          types2.set(key.slice(key.lastIndexOf("/") + 1), typeName(entry));
+      for (const key of children(path3)) {
+        types2.set(key.slice(path3 === "/" ? 1 : path3.length + 1), typeName(entries.get(key)));
       }
       for (const name of [...types2.keys()]) {
         const child = joinPath(path3, name);

@@ -12,6 +12,13 @@ Built from the Claude conversations that did the work, `benchmarks/LOG.md` (whic
 Abbreviations: **Chromium/WebKit** = Playwright's Chromium 151 and WebKit 26.5 on an M3 Pro Mac; **14 Pro** = iPhone 14 Pro, iOS 26.6; **Air** = iPhone Air, iOS 27.0; **Lab** = the Runtime Lab app (`apps/lab`); **RepoGo** = a RepoGo Debug build.
 "Cold" is a first start with nothing cached, "reopen"/"restart" a start with the browser's storage kept. "2+2" means two baseline and two change runs, alternated.
 
+## 2026-12-27 — Filter unrelated paths before extracting directory entries
+
+Keep the [filtered scan](performance/findings/memory-directory-index.md) (`memory-directory-index`).
+It needs no secondary index. In Chromium the Next demo's median server-ready to page time fell
+2364 → 2235 ms cold and 2351 → 2011 ms warm (3+3). WebKit cold improved but warm totals rose
+with longer installs. Tiny listings were slightly slower. Rebuilt locally, no release or phone trial.
+
 ## 2026-12-27 — Reuse verified SWC files for Next’s second compiler location
 
 Keep [swc-install-reuse](performance/findings/swc-install-reuse.md) for matching archives in browser

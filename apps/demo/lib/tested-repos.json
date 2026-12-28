@@ -42,9 +42,9 @@
     {
       "repo": "sveltejs/realworld",
       "framework": "SvelteKit",
-      "tested": "2026-10-06",
-      "results": { "chrome": "works", "safari": "untested", "iphone": "untested" },
-      "note": "Starts in 3.1 s; first page in 1.5 s."
+      "tested": "2026-12-28",
+      "results": { "chrome": "works", "safari": "works", "iphone": "untested" },
+      "note": "The home page rendered in both desktop browsers."
     },
     {
       "repo": "antfu-collective/vitesse-lite",

@@ -16,6 +16,7 @@ app itself. Details are in the sections below.
 
 | Date | Commit (runtime) | Benchmarked | Tested on | Change | Result | Shipped |
 |---|---|---|---|---|---|---|
+| 2026-12-27 | `d1b24a1+wt` runtime.js `a3c290cdb024` → `938dc08d30a0` | [memory-directory-index](#2026-12-27--memory-directory-index-on-the-next-demo), profiles, microbench, next-app, two repos | Chromium 151 and WebKit 26.5 on M6 | Filter keys before extracting child names | Chromium warm ready → page 2351 → 2011 ms (3+3). WebKit cold faster, warm total slower (2+2). | No |
 | 2026-12-27 | `7f8a33e+wt` runtime.js `d04dd0d38806` → `a3c290cdb024` | [swc-install-reuse](#2026-12-27--swc-install-reuse), next-app and compatibility check | Chromium 151, WebKit 26.5, M6 | Reuse verified SWC files in browser installs | Chromium isolated cached install 536.9 → 492.4 ms (5+5). Mixed page timings. Blog fails on both builds. | No |
 | 2026-11-24 | `720635e` (runtime snapshot from HEAD; Android Lab `apps/android` uncommitted) | [large-next-app on Android, Runtime Lab for Android](#2026-11-24--large-next-app-on-android-runtime-lab-for-android-cold-254-s-on-a-pixel-11-pro) | Android WebView 158.0.8127.46: Pixel 11 Pro (Android 17) and the Pixel 11 emulator (Android 17, on an M6 MacBook Pro); Chrome, Safari and iOS skipped | — (first Android run: a new harness, no runtime change) | Both passed, 1 run each. Pixel 11 Pro: Next ready 8.2 s, `GET /` 13.9 s, cold **25.4 s**, warm 2.4 s. Emulator: ready 1.5 s, cold 6.3 s, warm 0.8 s. `crossOriginIsolated` false in WebView; in Chrome (`--chrome`) true, Pixel cold **17.5 s**, warm 1.26 s; non-debuggable app: cold 15.3–16.2 s, **restart 8.5 s** | — |
 | 2026-10-22 | `720635e` → `720635e`+wt (`page-work.js`, `runtime.js`, `natives.js`, `timers.js`; shipped `runtime.js` `2828fc77e389` → `d04dd0d38806`) | [A child's idle quiet, 3 s → 300 ms](#2026-10-22--a-childs-idle-quiet-3-s--300-ms-node-unit-suite-361--112-s): `bun run test node` 3+3; `node-suite child worker process timers`; `bun run bench --browser all` 1+1 | Node 22.19.0 (unit); Chromium 151.0.7922.34, WebKit 26.5 (Playwright, M3 Pro); iOS skipped | `child-idle-quiet`: the page's uncounted work (WebAssembly, esbuild, fetch) holds idle processes; quiet 3 s → 300 ms | **unit suite 36.1 → 11.2 s**; Node's tests Chromium pass 81 → 83 (148 → 80 s), WebKit 79 → 82 (134 → 71 s), none lost; demo 32/32 both sides | No |
@@ -203,6 +204,97 @@ baseline and the change, both measured.
 
 
 ---
+
+## 2026-12-27 — memory-directory-index on the Next demo
+
+[Finding and reproduction](../performance/findings/memory-directory-index.md). M6 Mac, 32 GB,
+Darwin 27.2.0, Node 24.22.3, Bun 1.3.10. Playwright Chromium 151.0.7922.34 and WebKit 26.5.
+No phone release or iOS run. Other activity uncontrolled, another dev server present.
+
+`d1b24a1+wt` on both sides with existing editor work and probes, profiler, test and notes in progress.
+Baseline B is that commit's runtime.js (`a3c290cdb024`, node version `10519e2331cf`).
+C changes the two directory scans in packages/node/src/memory.js and the generated bundle
+(`938dc08d30a0`, version `b4c3e4f0eb83`). The new iterator checks the separator, prefix and depth
+before extracting a name. Both implementations are JavaScript, with no persistent index or new flags.
+For demo runs, only runtime.js intercepted, other assets identical, including buffer.wasm
+`c105a0a58e56`, zlib-rs.wasm `3e7ac6903a0d`, sha256.wasm `6f9f6163a0e9`.
+No claim about which WASM kernels ran. The microbench needs none.
+
+### Browser directory operations
+
+`node benchmarks/micro/memory-directories.mjs <B> <C>`. Fresh pages in B/C/B/C order per
+engine, Chromium first, seven samples per case after ≥150 ms warmup, 30 ms target. Fixed 16 children,
+16/2048/8192 total files. Medians per page in µs. Raw `2026-12-28_00-39-23_memory-directories.json` (UTC).
+
+| Case | Chromium B | Chromium C | WebKit B | WebKit C |
+|---|---|---|---|---|
+| List, 16 | 2.56 / 2.73 | 2.93 / 2.74 | 2.31 / 1.90 | 2.49 / 2.11 |
+| List, 2048 | 41.72 / 40.35 | 14.89 / 16.99 | 27.65 / 41.40 | 9.88 / 7.78 |
+| List, 8192 | 158.28 / 181.29 | 55.77 / 46.03 | 139.31 / 114.73 | 29.29 / 37.39 |
+| Existing write, 8192 | 0.215 / 0.254 | 0.222 / 0.179 | 0.183 / 0.133 | 0.168 / 0.152 |
+| Create + unlink, 8192 | 67.78 / 68.01 | 65.35 / 53.67 | 84.03 / 84.47 | 75.94 / 89.04 |
+| Seed + list, 8192 | 12907 / 12593 | 14385 / 13115 | 5510 / 5407 | 4371 / 4440 |
+
+Large listings improved in all pairs. The smallest case was slightly slower and Chromium
+seed + list rose in both pairs. There is no new insertion or deletion work. The reason for
+the seed difference is unknown. No sustained mutation slowdown established.
+
+### Demo load and edit
+
+`bun run bench next-app --runtime <snapshot>` with `bun run demo`, Next 16.3.8,
+package-lock.json SHA-256 prefix `b6fc17151e14`. One cold and one warm open per context,
+live registry, alternating B/C. Page column is from server ready to iframe load including
+compilation. Total starts at navigation. All values in ms. Raw `2026-12-27_<time>.json` (local).
+
+| Time | Engine | Build | Cold page | Total | Edit | Warm page | Total | Edit |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| 19-40-09 | chromium | B | 2364 | 5561 | 300 | 2335 | 3745 | 379 |
+| 19-40-20 | chromium | C | 2235 | 5009 | 294 | 2011 | 3519 | 294 |
+| 19-40-30 | chromium | B | 2848 | 5634 | 367 | 2590 | 4232 | 312 |
+| 19-40-41 | chromium | C | 2298 | 4796 | 318 | 2099 | 3574 | 273 |
+| 19-40-50 | chromium | B | 2050 | 4538 | 256 | 2351 | 3684 | 296 |
+| 19-40-59 | chromium | C | 1984 | 4383 | 250 | 1915 | 3269 | 278 |
+| 19-41-08 | webkit | B | 3123 | 5867 | 327 | 2355 | 4298 | 284 |
+| 19-41-20 | webkit | C | 2485 | 5013 | 279 | 2464 | 5104 | 273 |
+| 19-41-32 | webkit | B | 3165 | 6028 | 310 | 2445 | 4885 | 286 |
+| 19-41-44 | webkit | C | 2640 | 5261 | 353 | 2413 | 5182 | 279 |
+
+Chromium 3+3. All loads and edits passed with four snapshot hits per pair of opens and
+47 cache hits warm. Median page phase 2364 → 2235 ms cold (−5.5%), 2351 → 2011 ms warm
+(−14.5%). Median navigation totals 5561 → 4796 ms cold and 3745 → 3519 ms warm. All three
+pairs improved for both phases and totals, but the cold ranges overlap. Cold install also
+fell from 1767 to 1595 ms. Warm edits 312 → 278 ms. The previous swc-install-reuse run on
+the same machine had much slower totals even for this baseline, so compare within this run.
+
+WebKit 2+2. All passed with two snapshot hits and zero reported cache hits even warm.
+Median cold page 3144 → 2562.5 ms, total 5947.5 → 5137 ms. Warm page 2400 → 2438.5 ms,
+total 4591.5 → 5143 ms. Warm install alone rose 1378 → 1912 ms (1202/1554 → 1860/1964).
+Both warm totals got worse. The page phase moved in opposite directions across the two pairs.
+The timing does not isolate the cause of the install difference. No WebKit warm win claimed.
+
+### Exploratory profiles
+
+[Profile script](../experiments/profile/example.mjs), one cold Chromium session per build,
+B before the trial, C after all timing runs. Two snapshot requests each. Raw UTC files
+`2026-12-28_00-38-09_next-profile.json`, `2026-12-28_00-41-56_next-profile.json` and
+matching `-trace.json` files. Traced through install, first page and edit. The busiest dedicated
+worker's inclusive memory readdir samples were 356 → 96 ms. The new child scan accounted for
+89 ms within C. Total non-idle/non-program samples on that worker were 4613 → 3253 ms,
+renderer main 409 → 262 ms. These are diagnostic samples. B had a 10.8 s session start vs 0.33 s
+for C, and the demo and machine had warmed up. Do not compare traced load times or attribute
+the whole worker difference to this change. No process CPU, blocked time, heap, GC allocation
+volume or idle wakeup measurement. The scan remains linear.
+
+### Compatibility
+
+From apps/demo, `node scripts/try-repos.mjs shadcn-ui/next-template sveltejs/realworld --record`
+and again with `--webkit`, distinct `--out test-results/try-repos/dirs-<engine>` directories.
+One cold launch per default branch per engine on C. Both showed content in Chromium (24 / 8 s)
+and WebKit (22 / 12 s). These are compatibility checks only. The first Chromium repo overlapped
+the Node suite. Raw summary `2026-12-28_00-42-36_directory-repos.json` (UTC).
+All four directory tests passed. The Node suite had 261 passes, 3 skips and the same three
+failures as the preceding build (detached buffers, service worker navigator mock, ReadableStreamTee).
+Keep the filtered scan. No release or deployment.
 
 ## 2026-12-27 — swc-install-reuse
 

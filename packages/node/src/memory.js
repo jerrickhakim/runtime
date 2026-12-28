@@ -132,6 +132,16 @@ export function memory(transport, { persist, persistBatch, copies = null } = {})
     return response.body
   }
 
+  // Most keys are outside the requested folder. Check the separator before comparing
+  // the prefix, and only slice a name for a direct child. The root already ends in '/'.
+  function* children(path) {
+    const prefix = path === '/' ? '/' : path + '/'
+    for (const key of entries.keys()) {
+      if (key.length <= prefix.length || key.charCodeAt(prefix.length - 1) !== 47) continue
+      if (key.startsWith(prefix) && key.indexOf('/', prefix.length) === -1) yield key
+    }
+  }
+
   function names(path) {
     const found = new Set()
     // A folder kept here may also exist below, unless it was made again after a removal.
@@ -139,7 +149,7 @@ export function memory(transport, { persist, persistBatch, copies = null } = {})
       const response = transport.send('readdir', path)
       if (response.status === 200) for (const { name } of answerValue(response)) found.add(name)
     }
-    for (const key of entries.keys()) if (key !== '/' && parentOf(key) === path) found.add(key.slice(key.lastIndexOf('/') + 1))
+    for (const key of children(path)) found.add(key.slice(path === '/' ? 1 : path.length + 1))
     for (const name of [...found]) {
       const child = joinPath(path, name)
       if (removed.has(child) && !entries.has(child)) found.delete(name)
@@ -187,8 +197,8 @@ export function memory(transport, { persist, persistBatch, copies = null } = {})
         const response = transport.send('readdir', path)
         if (response.status === 200) for (const { name, type } of answerValue(response)) types.set(name, type)
       }
-      for (const [key, entry] of entries) {
-        if (key !== '/' && parentOf(key) === path) types.set(key.slice(key.lastIndexOf('/') + 1), typeName(entry))
+      for (const key of children(path)) {
+        types.set(key.slice(path === '/' ? 1 : path.length + 1), typeName(entries.get(key)))
       }
       for (const name of [...types.keys()]) {
         const child = joinPath(path, name)

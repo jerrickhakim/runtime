@@ -55,3 +55,16 @@ test('memory directory rename copies merged descendants and clears source/destin
   fs.rmdirSync('/target/moved')
   assert.deepEqual(fs.readdirSync('/target'), [])
 })
+
+test('memory lists direct children at root and across similarly named paths', () => {
+  const fs = createFS(files({
+    '/root.js': 'a', '/src/file.js': 'b', '/src/pkg/nested.js': 'c', '/src2/file.js': 'd',
+    '/src/pkg2/other.js': 'e', '/文/🌱.js': 'f',
+  }))
+  assert.deepEqual(fs.readdirSync('/'), ['root.js', 'src', 'src2', '文'])
+  assert.deepEqual(fs.readdirSync('/src'), ['file.js', 'pkg', 'pkg2'])
+  assert.deepEqual(fs.readdirSync('/文'), ['🌱.js'])
+  fs.renameSync('/src/pkg', '/moved')
+  assert.deepEqual(fs.readdirSync('/moved'), ['nested.js'])
+  assert.deepEqual(fs.readdirSync('/src/pkg2'), ['other.js'])
+})
