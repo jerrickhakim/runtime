@@ -43456,6 +43456,17 @@ function createVM() {
     return inContext(sandbox, contextScript(String(code)));
   };
   const runInThisContext = (code) => (0, eval)(String(code));
+  function compileFunction(code, params = [], options = {}) {
+    if (typeof code !== "string" || !Array.isArray(params) || params.some((name) => typeof name !== "string")) {
+      throw new TypeError("compileFunction expects a string and an array of parameter names");
+    }
+    if (options.parsingContext !== undefined || options.contextExtensions?.length) {
+      throw new Error("compileFunction with a custom context is not supported");
+    }
+    const filename = options.filename?.replace(/[\r\n\u2028\u2029]/g, "");
+    return new Function(...params, filename ? code + `
+//# sourceURL=` + filename : code);
+  }
 
   class Script {
     constructor(code) {
@@ -43473,6 +43484,7 @@ function createVM() {
   }
   return {
     Script,
+    compileFunction,
     createContext: (context = {}) => context,
     isContext: (value) => value !== null && typeof value === "object",
     runInNewContext: runInContext,
@@ -72283,6 +72295,29 @@ var SWC_ERROR = /(__wbg_Error_\w+\s*[:=]\s*function\s*\(arg0,\s*arg1\)\s*\{[^}]*
 var SWC_ERROR_WITHOUT_STACK = "$1const ret = ((limit) => { Error.stackTraceLimit = 0; try { const error = Error($2); if (error.stack === undefined) error.stack = `Error: ${error.message}`; return error } finally { Error.stackTraceLimit = limit } })(Error.stackTraceLimit);";
 var NEXT14_WASM_FIRST = /const shouldLoadWasmFallbackFirst = !disableWasmFallback && unsupportedPlatform && useWasmBinary \|\| isWebContainer;/;
 function nextAtRoot(filename, source) {
+  if (/[\\/]next-contentlayer2[\\/]dist[\\/]plugin\.js$/.test(filename)) {
+    const watch = "const runContentlayerDev = async ({ configPath, esbuildOptions }) =>";
+    const report = "S.tap(E.fold((error) => T.log(errorToString(error)), core.logGenerateInfo))";
+    const start = /else if \(isNextDev && !devServerStartedRef\.current\) \{\s*devServerStartedRef\.current = true;\s*(?:\/\/[^\n]*\s*)?runContentlayerDev\(\{ configPath, esbuildOptions \}\);\s*\}/;
+    if (!source.includes(watch) || !source.includes(report) || !start.test(source))
+      return source;
+    return source.replace(watch, "const runContentlayerDev = async ({ configPath, esbuildOptions }, ready) =>").replace(report, "S.tap(result => { ready(); return E.fold((error) => T.log(errorToString(error)), core.logGenerateInfo)(result) })").replace(start, `else if (isNextDev) {
+        return devServerStartedRef.current ||= new Promise((ready, reject) => {
+          runContentlayerDev({ configPath, esbuildOptions }, ready).then(ready, reject)
+        })
+      }`);
+  }
+  if (/[\\/]next[\\/]dist[\\/]build[\\/]load-jsconfig\.js$/.test(filename) && source.includes("_loadTsConfig.loadTsConfigOptions") && source.includes("_runTypeScriptCli.getTypeScriptConfigurationCli")) {
+    return source.replace("if (useTypeScriptCli) {", `if (useTypeScriptCli && typeScriptPackage?.version?.startsWith('7.') && !typeScriptPackage.apiPath) {
+      jsConfig = { compilerOptions: JSON.parse(JSON.stringify(_loadTsConfig.loadTsConfigOptions(tsConfigPath))) }
+    } else if (useTypeScriptCli) {`);
+  }
+  if (/[\\/]next[\\/]dist[\\/]lib[\\/]typescript[\\/]loadTsConfig\.js$/.test(filename)) {
+    return source.replace("if (Object.hasOwn(currentOptions, 'paths')) {", `for (const key of ['experimentalDecorators', 'emitDecoratorMetadata', 'useDefineForClassFields', 'jsxImportSource']) {
+      if (Object.hasOwn(currentOptions, key)) mergedOptions[key] = currentOptions[key]
+    }
+    if (Object.hasOwn(currentOptions, 'paths')) {`);
+  }
   if (/[\\/]next[\\/]dist[\\/]build[\\/]swc[\\/]index\.js$/.test(filename)) {
     return source.replace(NEXT14_WASM_FIRST, "const shouldLoadWasmFallbackFirst = !disableWasmFallback;");
   }

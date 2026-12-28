@@ -6,7 +6,7 @@ type Result = 'works' | 'partial' | 'broken' | 'untested'
 type TestedRepo = {
   repo: string
   framework: string
-  commit?: string
+  iphoneTested?: string
   tested: string
   results: Record<'chrome' | 'safari' | 'iphone', Result>
   note: string
@@ -34,7 +34,10 @@ export function TestedRepos() {
                 target="_blank" rel="noreferrer">
                 {entry.repo}
               </a>
-              <span className="text-sm text-muted">{entry.framework} · tested {entry.tested}</span>
+              <span className="text-sm text-muted">
+                {entry.framework} · Desktop tested {entry.tested}
+                {entry.iphoneTested && ` · iPhone tested ${entry.iphoneTested}`}
+              </span>
               <span className="flex flex-wrap gap-1.5">
                 {engines.map(([key, name]) => (
                   <span key={key} className={`rounded-full border px-2 py-px text-xs ${tones[entry.results[key]]}`}

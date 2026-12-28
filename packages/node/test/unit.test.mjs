@@ -9,6 +9,7 @@ import os from 'node:os'
 import { createRequire } from 'node:module'
 import nodePath from 'node:path'
 import nodeURL from 'node:url'
+import { runInNewContext } from 'node:vm'
 import * as nodeWebStreams from 'node:stream/web'
 import { cached, packageOf } from '../src/cached.js'
 import { createFS, resolve, Stats, Dirent } from '../src/fs.js'
@@ -452,6 +453,40 @@ test('stream/web exposes the constructors Next imports and supports BYOB reads',
   reader.releaseLock()
 })
 
+test('Next worker only stops background errors reaching the host when process listeners handle them', () => {
+  // Register the worker's own handlers in a separate global, without starting a server.
+  const worker = nodeFS.readFileSync(new URL('../app/worker.js', import.meta.url), 'utf8')
+    .replace(/^import \{[^}]+\} from .+$/gm, '').replaceAll('import.meta.url', '""')
+  const events = new EventTarget()
+  const app = createRuntime(suppliedFiles({}))
+  runInNewContext(worker + '\nruntime = app', {
+    app, addEventListener: events.addEventListener.bind(events), lifecycle: () => ({}), opfsStore: () => ({}),
+  })
+  const error = new Error('background validation')
+  const dispatch = () => events.dispatchEvent(Object.assign(new Event('error', { cancelable: true }), { error }))
+  const seen = []
+  app.process.once('uncaughtException', value => seen.push(value))
+  assert.equal(dispatch(), false)
+  assert.deepEqual(seen, [error])
+  assert.equal(dispatch(), true)
+  app.process.once('unhandledRejection', value => seen.push(value))
+  assert.equal(events.dispatchEvent(Object.assign(new Event('unhandledrejection', { cancelable: true }), { reason: error })), false)
+  assert.deepEqual(seen, [error, error])
+})
+
+test('vm.compileFunction evaluates Next manifests with the supplied globalThis and process', () => {
+  const vm = createRuntime(suppliedFiles({})).require('node:vm')
+  const manifest = {}
+  const register = vm.compileFunction('globalThis.__RSC_MANIFEST = { page: process.env.NEXT_DEPLOYMENT_ID }',
+    ['globalThis', 'process'], { filename: '/page_client-reference-manifest.js' })
+  const before = globalThis.__RSC_MANIFEST
+  register(manifest, { env: { NEXT_DEPLOYMENT_ID: 'example' } })
+  assert.deepEqual(manifest.__RSC_MANIFEST, { page: 'example' })
+  assert.equal(globalThis.__RSC_MANIFEST, before)
+  assert.equal(vm.compileFunction('return 42')(), 42)
+  assert.throws(() => vm.compileFunction('return 1', [], { parsingContext: {} }), /custom context/)
+})
+
 test('VM script functions persist for middleware without escaping their context', () => {
   const runtime = createRuntime({ send: answer, sendAsync: async (op, path) => answer(op, path), cwd: '/app' })
   const vm = runtime.require('vm')
@@ -558,6 +593,78 @@ test('Buffer reads and writes base64url as Node does', () => {
   assert.equal(written.write(encoded, 'base64url'), 64)
   assert.deepEqual([...written], [...bytes])
   assert.ok(RuntimeBuffer.isEncoding('base64url') && RuntimeBuffer.isEncoding('utf8') && !RuntimeBuffer.isEncoding('nope'))
+})
+
+test('Next compilers wait for the first Contentlayer result and keep watching for edits', async () => {
+  const file = '/node_modules/next-contentlayer2/dist/plugin.js'
+  const runtime = createRuntime(suppliedFiles({ [file]: `
+    const S = { tap: fn => fn }, E = { fold: (left, right) => right }
+    const core = { logGenerateInfo: result => exports.results.push(result) }
+    exports.starts = 0
+    exports.results = []
+    const runContentlayerDev = async ({ configPath, esbuildOptions }) => {
+      exports.starts++
+      exports.generate = S.tap(E.fold((error) => T.log(errorToString(error)), core.logGenerateInfo))
+      await new Promise(() => {})
+    }
+    const devServerStartedRef = { current: false }
+    exports.compile = async (isNextDev, configPath, esbuildOptions) => {
+      if (!isNextDev) return
+      else if (isNextDev && !devServerStartedRef.current) {
+        devServerStartedRef.current = true;
+        runContentlayerDev({ configPath, esbuildOptions });
+      }
+    }` }))
+  const plugin = runtime.require(file)
+  let finished = 0
+  const compile = () => plugin.compile(true).then(() => finished++)
+  const pending = [compile(), compile()]
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(finished, 0)
+  plugin.generate('first')
+  await Promise.all(pending)
+  plugin.generate('edit')
+  await compile()
+  assert.equal(finished, 3)
+  assert.equal(plugin.starts, 1)
+  assert.deepEqual(plugin.results, ['first', 'edit'])
+})
+
+test('Next dev reads TypeScript 7 config without a native tsc and still calls the JS CLI for older versions', async (t) => {
+  // Use the demo's actual Next reader where installed. Stand in only for the process
+  // that would launch tsc and for helpers unrelated to tsconfig resolution.
+  const dist = new URL('../../../apps/demo/node_modules/next/dist/', import.meta.url)
+  const load = 'build/load-jsconfig.js'
+  if (!nodeFS.existsSync(new URL(load, dist))) return t.skip('Run bun run setup for the demo Next fixture')
+  const base = '/node_modules/next/dist/'
+  const tree = {
+    '/config/base.json': `{ // inherited SWC options and paths
+      "compilerOptions": { "experimentalDecorators": true, "emitDecoratorMetadata": true,
+        "jsxImportSource": "preact", "paths": { "@/*": ["./src/*"] } }
+    }`,
+    '/tsconfig.json': '{"extends":"./config/base", "compilerOptions":{"emitDecoratorMetadata":false}}',
+    [base + 'lib/typescript/runTypeScriptCli.js']: `
+      exports.getTypeScriptPackageInfo = () => ({ version: require('/version.json').version, tscPath: '/tsc' })
+      exports.getTypeScriptConfigurationCli = () => ({ compilerOptions: { fromCLI: true } })`,
+  }
+  for (const path of [load, 'lib/typescript/loadTsConfig.js', 'compiled/comment-json/index.js']) {
+    tree[base + path] = nodeFS.readFileSync(new URL(path, dist), 'utf8')
+  }
+  for (const path of ['build/output/log.js', 'lib/typescript/getTypeScriptConfiguration.js', 'lib/is-error.js', 'shared/lib/errors/code-frame.js']) {
+    tree[base + path] = 'module.exports = {}'
+  }
+  const read = async version => {
+    const runtime = createRuntime(suppliedFiles({ ...tree, '/version.json': JSON.stringify({ version }) }))
+    const loadConfig = runtime.require(base + load).default
+    return loadConfig('/', { experimental: { useTypeScriptCli: true }, typescript: {} })
+  }
+  const config = await read('7.1.2')
+  assert.equal(config.resolvedBaseUrl.baseUrl, '/config')
+  assert.deepEqual(config.jsConfig.compilerOptions.paths, { '@/*': ['./src/*'] })
+  assert.equal(config.jsConfig.compilerOptions.experimentalDecorators, true)
+  assert.equal(config.jsConfig.compilerOptions.emitDecoratorMetadata, false)
+  assert.equal(config.jsConfig.compilerOptions.jsxImportSource, 'preact')
+  assert.equal((await read('6.0.3')).jsConfig.compilerOptions.fromCLI, true)
 })
 
 test('Next keys an app/ folder at the root by /app, not //app', () => {

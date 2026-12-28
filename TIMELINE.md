@@ -12,6 +12,15 @@ Built from the Claude conversations that did the work, `benchmarks/LOG.md` (whic
 Abbreviations: **Chromium/WebKit** = Playwright's Chromium 151 and WebKit 26.5 on an M3 Pro Mac; **14 Pro** = iPhone 14 Pro, iOS 26.6; **Air** = iPhone Air, iOS 27.0; **Lab** = the Runtime Lab app (`apps/lab`); **RepoGo** = a RepoGo Debug build.
 "Cold" is a first start with nothing cached, "reopen"/"restart" a start with the browser's storage kept. "2+2" means two baseline and two change runs, alternated.
 
+## 2026-12-27 — Homepage repo compatibility
+
+[All seven listed repos rendered in both desktop engines](benchmarks/LOG.md#2026-12-27--homepage-repo-compatibility).
+Keep the Next.js TypeScript 7 config fallback, parameterized manifest functions,
+Contentlayer first-generation wait and Vite preview launch setting. Let Next's
+process listeners handle background exceptions so the playground can load its
+scripts in WebKit. The repo checker now rejects a custom 404 at the root.
+No tag, deployment or new iPhone check.
+
 ## 2026-12-27 — Filter unrelated paths before extracting directory entries
 
 Keep the [filtered scan](performance/findings/memory-directory-index.md) (`memory-directory-index`).

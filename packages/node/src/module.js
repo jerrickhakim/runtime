@@ -82,6 +82,39 @@ const SWC_ERROR_WITHOUT_STACK = '$1const ret = ((limit) => { Error.stackTraceLim
 // installers put @next/swc-wasm-nodejs (its download step skips a package already there).
 const NEXT14_WASM_FIRST = /const shouldLoadWasmFallbackFirst = !disableWasmFallback && unsupportedPlatform && useWasmBinary \|\| isWebContainer;/
 export function nextAtRoot(filename, source) {
+  // next-contentlayer2 starts a watcher in webpack's beforeCompile hook but returns
+  // before it writes the first generated module. Share the first result across
+  // Next's compilers. Keep the stream running for edits and preserve error logging.
+  if (/[\\/]next-contentlayer2[\\/]dist[\\/]plugin\.js$/.test(filename)) {
+    const watch = 'const runContentlayerDev = async ({ configPath, esbuildOptions }) =>'
+    const report = 'S.tap(E.fold((error) => T.log(errorToString(error)), core.logGenerateInfo))'
+    const start = /else if \(isNextDev && !devServerStartedRef\.current\) \{\s*devServerStartedRef\.current = true;\s*(?:\/\/[^\n]*\s*)?runContentlayerDev\(\{ configPath, esbuildOptions \}\);\s*\}/
+    if (!source.includes(watch) || !source.includes(report) || !start.test(source)) return source
+    return source.replace(watch, 'const runContentlayerDev = async ({ configPath, esbuildOptions }, ready) =>')
+      .replace(report, 'S.tap(result => { ready(); return E.fold((error) => T.log(errorToString(error)), core.logGenerateInfo)(result) })')
+      .replace(start, `else if (isNextDev) {
+        return devServerStartedRef.current ||= new Promise((ready, reject) => {
+          runContentlayerDev({ configPath, esbuildOptions }, ready).then(ready, reject)
+        })
+      }`)
+  }
+  // Next 16 asks tsc --showConfig for webpack's options. TypeScript 7's tsc needs a
+  // native executable. For that case use Next's own JSONC/extends reader, which already
+  // resolves paths, pathsBasePath and baseUrl. Round-trip its comment-json arrays to
+  // plain JSON like the CLI output. Leave tsc and type checking alone.
+  if (/[\\/]next[\\/]dist[\\/]build[\\/]load-jsconfig\.js$/.test(filename) &&
+      source.includes('_loadTsConfig.loadTsConfigOptions') && source.includes('_runTypeScriptCli.getTypeScriptConfigurationCli')) {
+    return source.replace('if (useTypeScriptCli) {', `if (useTypeScriptCli && typeScriptPackage?.version?.startsWith('7.') && !typeScriptPackage.apiPath) {
+      jsConfig = { compilerOptions: JSON.parse(JSON.stringify(_loadTsConfig.loadTsConfigOptions(tsConfigPath))) }
+    } else if (useTypeScriptCli) {`)
+  }
+  if (/[\\/]next[\\/]dist[\\/]lib[\\/]typescript[\\/]loadTsConfig\.js$/.test(filename)) {
+    // Carry the SWC options through each level of extends, including explicit false.
+    return source.replace("if (Object.hasOwn(currentOptions, 'paths')) {", `for (const key of ['experimentalDecorators', 'emitDecoratorMetadata', 'useDefineForClassFields', 'jsxImportSource']) {
+      if (Object.hasOwn(currentOptions, key)) mergedOptions[key] = currentOptions[key]
+    }
+    if (Object.hasOwn(currentOptions, 'paths')) {`)
+  }
   if (/[\\/]next[\\/]dist[\\/]build[\\/]swc[\\/]index\.js$/.test(filename)) {
     return source.replace(NEXT14_WASM_FIRST, 'const shouldLoadWasmFallbackFirst = !disableWasmFallback;')
   }

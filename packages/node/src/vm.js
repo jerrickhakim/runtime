@@ -70,6 +70,18 @@ export function createVM() {
     return inContext(sandbox, contextScript(String(code)))
   }
   const runInThisContext = (code) => (0, eval)(String(code))
+  // Next's manifest loader passes its own globalThis and process as parameters.
+  // Only compile in the current realm. Never silently discard a requested scope.
+  function compileFunction(code, params = [], options = {}) {
+    if (typeof code !== 'string' || !Array.isArray(params) || params.some(name => typeof name !== 'string')) {
+      throw new TypeError('compileFunction expects a string and an array of parameter names')
+    }
+    if (options.parsingContext !== undefined || options.contextExtensions?.length) {
+      throw new Error('compileFunction with a custom context is not supported')
+    }
+    const filename = options.filename?.replace(/[\r\n\u2028\u2029]/g, '')
+    return new Function(...params, filename ? code + '\n//# sourceURL=' + filename : code)
+  }
   class Script {
     constructor(code) {
       this.code = String(code)
@@ -86,6 +98,7 @@ export function createVM() {
   }
   return {
     Script,
+    compileFunction,
     createContext: (context = {}) => context,
     isContext: (value) => value !== null && typeof value === 'object',
     runInNewContext: runInContext,

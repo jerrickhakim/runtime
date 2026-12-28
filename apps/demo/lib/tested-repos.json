@@ -1,57 +1,56 @@
 {
-  "about": "Public repos we've run in the runtime, and how each did. Shown on the home page under \"Try it with a repo\"; scripts/try-repos.mjs runs them by default. A result is per engine: works, partial (runs with a gap the note says), broken, or untested. `commit` is the revision tested when it was pinned; the demo clones the default branch. Details: benchmarks/LOG.md.",
+  "about": "Public repos opened in the demo on their default branches. Desktop checks use Playwright Chromium and WebKit. The date is UTC. iPhone results have a separate date. See REPOS.md and benchmarks/LOG.md.",
   "repos": [
     {
       "repo": "vercel/nextjs-portfolio-starter",
       "framework": "Next.js 13.5 · Nextra",
-      "commit": "90cfee0f74c25bb3688369a0587e435f8b8f114d",
-      "tested": "2026-10-06",
-      "results": { "chrome": "works", "safari": "partial", "iphone": "works" },
-      "note": "Home page and its Posts link work. Pages lack git edit times (no git in the browser). Desktop Safari in the lab harness deadlocks while NodeFS shares the page's host."
+      "tested": "2026-12-28",
+      "results": { "chrome": "works", "safari": "works", "iphone": "works" },
+      "note": "About, Photos and Posts appear. Git edit dates are unavailable in the browser.",
+      "iphoneTested": "2026-10-06"
     },
     {
       "repo": "timlrx/tailwind-nextjs-starter-blog",
       "framework": "Next.js 15.5 · Contentlayer",
-      "commit": "b45bef66b40c63b6f57c15ee8cd090682238df4c",
-      "tested": "2026-10-06",
-      "results": { "chrome": "partial", "safari": "partial", "iphone": "works" },
-      "note": "Contentlayer generates all 13 posts, and the home page and a post open, when it finishes before Next's first compile; in the demo it sometimes doesn't, and the first page can't find contentlayer/generated. The hydration warning comes from the template (Node gives it too)."
+      "tested": "2026-12-28",
+      "results": { "chrome": "works", "safari": "works", "iphone": "works" },
+      "note": "The post list loads. The template also logs a hydration warning on native Node.",
+      "iphoneTested": "2026-10-06"
     },
     {
       "repo": "shadcn-ui/next-template",
       "framework": "Next.js 13.5 · shadcn/ui",
-      "commit": "d117bd0fd897cfd3b0d14e8647d8fcd6341a511b",
-      "tested": "2026-10-06",
+      "tested": "2026-12-28",
       "results": { "chrome": "works", "safari": "works", "iphone": "untested" },
-      "note": "Renders and toggles its theme."
+      "note": "The page renders with its theme switcher."
     },
     {
       "repo": "leerob/next-mdx-blog",
       "framework": "Next.js · MDX",
       "tested": "2026-12-28",
-      "results": { "chrome": "broken", "safari": "broken", "iphone": "untested" },
-      "note": "Next could not start because the TypeScript CLI requires a native package."
+      "results": { "chrome": "works", "safari": "works", "iphone": "untested" },
+      "note": "The MDX homepage shows the example posts."
     },
     {
       "repo": "vercel/next-app-router-playground",
       "framework": "Next.js · App Router",
-      "tested": "2026-10-06",
-      "results": { "chrome": "works", "safari": "untested", "iphone": "untested" },
-      "note": "Starts in 5.6 s; first page in 3.8 s."
+      "tested": "2026-12-28",
+      "results": { "chrome": "works", "safari": "works", "iphone": "untested" },
+      "note": "Menu and Nested Layouts open. Next.js logs background validation errors."
     },
     {
       "repo": "sveltejs/realworld",
       "framework": "SvelteKit",
       "tested": "2026-12-28",
       "results": { "chrome": "works", "safari": "works", "iphone": "untested" },
-      "note": "The home page rendered in both desktop browsers."
+      "note": "The homepage shows articles in the global feed."
     },
     {
       "repo": "antfu-collective/vitesse-lite",
       "framework": "Vite · Vue · UnoCSS",
-      "tested": "2026-10-06",
-      "results": { "chrome": "broken", "safari": "untested", "iphone": "untested" },
-      "note": "The in-browser bundler can't load UnoCSS's virtual uno.css (esm.sh answers 404)."
+      "tested": "2026-12-28",
+      "results": { "chrome": "works", "safari": "works", "iphone": "untested" },
+      "note": "The Vue starter loads with UnoCSS and its Go button."
     }
   ]
 }

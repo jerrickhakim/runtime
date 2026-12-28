@@ -727,6 +727,8 @@ function runNode(data) {
       // os.tmpdir() is a folder in the project: the file system has nothing outside it (Nuxt makes its folders there).
       // Astro's telemetry is off, as Next's turns itself off: both keep their settings in the home folder, outside it.
       env: { NODE_ENV: 'development', PORT: '3000', __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: globalThis.location.hostname,
+        // The preview already opens the page. Vite's --open would spawn an OS browser.
+        ...(path.endsWith('/node_modules/vite/bin/vite.js') && { BROWSER: 'none' }),
         ASTRO_TELEMETRY_DISABLED: '1', TMPDIR: TEMPORARY, HOME: HOME_FOLDER, ...(data.realThreads && { NAPI_RS_ASYNC_WORK_POOL_SIZE: ROLLDOWN_POOL }), ...data.env,
         ...commandEnv(data.run, directory) },
       // `node -e <code> a b` has a, b as its arguments, with no script.
@@ -806,18 +808,21 @@ for (const event of ['error', 'unhandledrejection']) {
     const error = caught.error ?? caught.reason
     // Node prints an uncaught error or rejection and exits with 1; left alone here, a script that failed in a
     // promise nobody awaited (Vite 8's import of its CLI) would hang with nothing said.
-    if (error?.constructor?.name !== 'ProcessExit' && nodeRun && runtime) {
-      caught.preventDefault()
+    if (error?.constructor?.name !== 'ProcessExit' && runtime) {
+      // Next's dev server also installs process listeners. A handled background
+      // error must not reach host.js's worker.onerror and reject every asset in flight.
+      if (nodeRun) caught.preventDefault()
       // As Node takes them: a rejection goes to 'unhandledRejection' listeners, then, with none, is an uncaught
       // error; 'uncaughtException' listeners take one, and the process runs on.
       const process = runtime.process
       try {
-        if (event === 'unhandledrejection' && process.emit('unhandledRejection', error, caught.promise)) return
-        if (process[Symbol.for('repogo.uncaught')](error, event === 'unhandledrejection' ? 'unhandledRejection' : 'uncaughtException')) return
+        if (event === 'unhandledrejection' && process.emit('unhandledRejection', error, caught.promise)) return caught.preventDefault()
+        if (process[Symbol.for('repogo.uncaught')](error, event === 'unhandledrejection' ? 'unhandledRejection' : 'uncaughtException')) return caught.preventDefault()
       } catch (thrown) {
         if (thrown?.constructor?.name === 'ProcessExit') return exited(thrown.code)
         throw thrown
       }
+      if (!nodeRun) return
       console.error(`Uncaught ${describe(error)}`)
       // 'exit' goes out as Node's does after an uncaught error, with 1.
       return exited(runtime.process[Symbol.for('repogo.finish')](1))

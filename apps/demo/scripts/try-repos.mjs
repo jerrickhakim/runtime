@@ -51,6 +51,13 @@ async function attempt(browser, repo) {
   const seconds = Math.round((Date.now() - started) / 1000)
   const errors = await page.locator('[aria-label=Console] [data-level=error]').allInnerTexts().catch(() => [])
   const tail = await page.locator('[aria-label=Console] [role=log]').innerText().catch(() => '')
+  // A custom 404 can contain a complete layout. Check the root document separately
+  // from optional assets (e.g. a missing favicon) and keep the actual build error.
+  const failedRoot = tail.match(/\bGET \/ [45]\d\d(?= in\b)/)
+  if (result === 'worked' && failedRoot) {
+    result = 'broke'
+    errors.push(failedRoot[0])
+  }
   const shot = `${repo.replace('/', '__')}.png`
   await page.screenshot({ path: new URL(shot, out).pathname }).catch(() => {})
   await context.close()

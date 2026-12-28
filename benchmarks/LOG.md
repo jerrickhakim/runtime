@@ -16,6 +16,7 @@ app itself. Details are in the sections below.
 
 | Date | Commit (runtime) | Benchmarked | Tested on | Change | Result | Shipped |
 |---|---|---|---|---|---|---|
+| 2026-12-27 | `3d5dc6a+wt` | [Homepage repo compatibility](#2026-12-27--homepage-repo-compatibility) | Chromium 151 and WebKit 26.5 on M6 | Next config, manifest, Contentlayer, worker errors and Vite launch | 7/7 rendered in each engine. Playground navigation works with console errors. | Rebuilt locally |
 | 2026-12-27 | `d1b24a1+wt` runtime.js `a3c290cdb024` → `938dc08d30a0` | [memory-directory-index](#2026-12-27--memory-directory-index-on-the-next-demo), profiles, microbench, next-app, two repos | Chromium 151 and WebKit 26.5 on M6 | Filter keys before extracting child names | Chromium warm ready → page 2351 → 2011 ms (3+3). WebKit cold faster, warm total slower (2+2). | No |
 | 2026-12-27 | `7f8a33e+wt` runtime.js `d04dd0d38806` → `a3c290cdb024` | [swc-install-reuse](#2026-12-27--swc-install-reuse), next-app and compatibility check | Chromium 151, WebKit 26.5, M6 | Reuse verified SWC files in browser installs | Chromium isolated cached install 536.9 → 492.4 ms (5+5). Mixed page timings. Blog fails on both builds. | No |
 | 2026-11-24 | `720635e` (runtime snapshot from HEAD; Android Lab `apps/android` uncommitted) | [large-next-app on Android, Runtime Lab for Android](#2026-11-24--large-next-app-on-android-runtime-lab-for-android-cold-254-s-on-a-pixel-11-pro) | Android WebView 158.0.8127.46: Pixel 11 Pro (Android 17) and the Pixel 11 emulator (Android 17, on an M6 MacBook Pro); Chrome, Safari and iOS skipped | — (first Android run: a new harness, no runtime change) | Both passed, 1 run each. Pixel 11 Pro: Next ready 8.2 s, `GET /` 13.9 s, cold **25.4 s**, warm 2.4 s. Emulator: ready 1.5 s, cold 6.3 s, warm 0.8 s. `crossOriginIsolated` false in WebView; in Chrome (`--chrome`) true, Pixel cold **17.5 s**, warm 1.26 s; non-debuggable app: cold 15.3–16.2 s, **restart 8.5 s** | — |
@@ -204,6 +205,60 @@ baseline and the change, both measured.
 
 
 ---
+
+## 2026-12-27 — Homepage repo compatibility
+
+One fresh Playwright context per repo and affected build, Chromium 151.0.7922.34
+then WebKit 26.5 on an Apple M6 (Darwin 27.2.0). No iPhone run. The demo on
+port 3000 used the runtime from `bun run ship` (Bun 1.3.10), default flags.
+Ran `node scripts/try-repos.mjs --record` from apps/demo, then with `--webkit`,
+using separate output folders. The script dates results in UTC (Dec 28).
+Reports in `2026-12-27_19-54-00_homepage-repos.json` include the previews, errors
+and console excerpts. These are startup checks on default branches with live
+downloads and changing caches. Android and Xcode builds were active during
+the final WebKit run. Tailwind showed a slow-load notice before it rendered.
+Seconds include clone and install. No speed comparison, profiling or claim
+about the active WASM kernels.
+
+Runtime `3d5dc6a+wt` throughout. An unrelated editor change was present.
+The original artifact stayed in use while source edits began. The table gives
+Chromium / WebKit seconds per attempt, in build order. Dashes mean no run.
+The first four build headers give runtime.js SHA-256 prefixes. Revisions
+identify upstream default branch heads observed during the checks. The demo
+cloned the default branches without pinning them.
+
+| Repo | HEAD | 938dc08d30a0 | d624a745bf74 | 01ba60cd83b7 | 5dcc154d9f4b | Final worker |
+|---|---|---|---|---|---|---|
+| vercel/nextjs-portfolio-starter | 90cfee0 | 22 / 14 | — | 13 / 15 | — | 13 / 23 |
+| timlrx/tailwind-nextjs-starter-blog | b45bef6 | 58 / 54 | — | **404 at 37** / 45 | 26 / 43 | 40 / 102 |
+| shadcn-ui/next-template | d117bd0 | 15 / 20 | — | 15 / 15 | — | 15 / 23 |
+| leerob/next-mdx-blog | 157011b | **failed 6 / 10** | **500 at 10 / 18** | 9 / 13 | — | 10 / 21 |
+| vercel/next-app-router-playground | b5c0f7e | 20 / 28 | — | 12 / 20 | — | 15 / 30 |
+| sveltejs/realworld | df79670 | 7 / 11 | — | 6 / 7 | 6 / 7 | 7 / 6 |
+| antfu-collective/vitesse-lite | 0b35297 | 24 / 20 | — | 14 / 12 | 8 / 12 | 12 / 12 |
+
+- Baseline version `b4c3e4f0eb83` failed before the MDX blog listened. Next
+  16.5.3 requested a native TypeScript 7.1.2 binary. Using Next's config
+  reader (`2d8b23cb35d4`) exposed a second failure in manifest evaluation.
+  Supporting parameterized `vm.compileFunction` (`6556722bb893`) rendered the
+  example posts. This does not implement native type checking.
+- The original checker counted Tailwind's custom 404 as success. Its console
+  showed a missing `contentlayer/generated` followed by GET / 404. The checker
+  now rejects these root failures. On `2db673b90342`, the dev plugin waited
+  for the first Contentlayer result. Both runs showed Latest and its first post,
+  HTTP 200. The check cannot rule out every timing issue. Both still
+  reported the hydration warning seen on Node in the October 6 checks.
+- With the same build, Vitesse Lite showed its Vue starter and no longer
+  logged `spawn open ENOENT`. A Buffer deprecation warning remains.
+- Additional interaction check on the playground (Next 16.4.0-canary.12).
+  Click Open from the homepage, open Menu, choose Nested Layouts and look
+  for the All (9) heading. Chromium passed. WebKit showed the server HTML
+  but the menu did not open and the heading timed out after 40 s. A request
+  trace showed a background React error aborting main-app.js. After forwarding
+  worker errors to process listeners, WebKit opened the menu and reached
+  Nested Layouts without a page exception. Next still logged development
+  validation and cache errors. The last two builds share runtime.js. The
+  final worker.js SHA-256 prefix is `3ddd94c38f7b`, version `4d97668607f9`.
 
 ## 2026-12-27 — memory-directory-index on the Next demo
 
