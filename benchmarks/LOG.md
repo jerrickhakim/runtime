@@ -16,6 +16,7 @@ app itself. Details are in the sections below.
 
 | Date | Commit (runtime) | Benchmarked | Tested on | Change | Result | Shipped |
 |---|---|---|---|---|---|---|
+| 2026-12-27 | `7f8a33e+wt` runtime.js `d04dd0d38806` → `a3c290cdb024` | [swc-install-reuse](#2026-12-27--swc-install-reuse), next-app and compatibility check | Chromium 151, WebKit 26.5, M6 | Reuse verified SWC files in browser installs | Chromium isolated cached install 536.9 → 492.4 ms (5+5). Mixed page timings. Blog fails on both builds. | No |
 | 2026-11-24 | `720635e` (runtime snapshot from HEAD; Android Lab `apps/android` uncommitted) | [large-next-app on Android, Runtime Lab for Android](#2026-11-24--large-next-app-on-android-runtime-lab-for-android-cold-254-s-on-a-pixel-11-pro) | Android WebView 158.0.8127.46: Pixel 11 Pro (Android 17) and the Pixel 11 emulator (Android 17, on an M6 MacBook Pro); Chrome, Safari and iOS skipped | — (first Android run: a new harness, no runtime change) | Both passed, 1 run each. Pixel 11 Pro: Next ready 8.2 s, `GET /` 13.9 s, cold **25.4 s**, warm 2.4 s. Emulator: ready 1.5 s, cold 6.3 s, warm 0.8 s. `crossOriginIsolated` false in WebView; in Chrome (`--chrome`) true, Pixel cold **17.5 s**, warm 1.26 s; non-debuggable app: cold 15.3–16.2 s, **restart 8.5 s** | — |
 | 2026-10-22 | `720635e` → `720635e`+wt (`page-work.js`, `runtime.js`, `natives.js`, `timers.js`; shipped `runtime.js` `2828fc77e389` → `d04dd0d38806`) | [A child's idle quiet, 3 s → 300 ms](#2026-10-22--a-childs-idle-quiet-3-s--300-ms-node-unit-suite-361--112-s): `bun run test node` 3+3; `node-suite child worker process timers`; `bun run bench --browser all` 1+1 | Node 22.19.0 (unit); Chromium 151.0.7922.34, WebKit 26.5 (Playwright, M3 Pro); iOS skipped | `child-idle-quiet`: the page's uncounted work (WebAssembly, esbuild, fetch) holds idle processes; quiet 3 s → 300 ms | **unit suite 36.1 → 11.2 s**; Node's tests Chromium pass 81 → 83 (148 → 80 s), WebKit 79 → 82 (134 → 71 s), none lost; demo 32/32 both sides | No |
 | 2026-10-10 | `0.1.65` (`93d48f3`) → `0.1.66` (`6494956`), RepoGo `9e5ef646`+wt | [sveltekit on the Air, 0.1.66](#2026-10-10--sveltekit-on-the-iphone-air-0166-loads-in-186-s): `repogo-bench sveltekit`, one open (`2026-10-10_23-08-16_repogo-0.1.66.json`) | iOS 27.0 WKWebView, iPhone Air (RepoGo Debug); Chrome and Safari skipped (the demo doesn't take this path) | the runtime's own requests on the browser's fetch (`native-fetch.js`) | sveltekit **exited → page 1.86 s** (server 1.0 s, 78 requests); no fetch-guard error, no exit | 0.1.66 |
@@ -202,6 +203,78 @@ baseline and the change, both measured.
 
 
 ---
+
+## 2026-12-27 — swc-install-reuse
+
+[Finding and commands](../performance/findings/swc-install-reuse.md). M6 Mac, 32 GB, Darwin 27.2.0,
+Node 24.22.3, Bun 1.3.10, Playwright Chromium 151.0.7922.34 and WebKit 26.5. Browser-only installer,
+iOS skipped. Both builds at `7f8a33e+wt` with an existing demo editor edit and local probes.
+B reproduces HEAD (runtime.js SHA-256 prefix `d04dd0d38806`, node version `750625725b21`).
+C changes packages/node/src/install.js and the generated runtime.js (`a3c290cdb024`, version
+`10519e2331cf`). Test and measurement files were edited during the run. No runtime flag changes.
+The fixture is apps/demo/examples/next-app, Next 16.3.8, package-lock.json `b6fc17151e14`.
+
+### Demo first page
+
+`bun run bench next-app --runtime <snapshot>`, alternating B/C, 3+3 Chromium then 2+2 WebKit.
+Each pair of cold and warm loads used a fresh browser context then the same context. Live registry,
+local dev server. First baseline included early demo asset requests. Other activity and network
+latency uncontrolled. Each JSON is `2026-12-27_<time>.json` in this folder (local time).
+All passed including edits. Each reported four runtime.js snapshot hits in Chromium and two in WebKit.
+Only runtime.js was intercepted. Other runtime assets were identical, including buffer.wasm
+`c105a0a58e56`, zlib-rs.wasm `3e7ac6903a0d` and sha256.wasm `6f9f6163a0e9`. Installer uses
+JS, Web Crypto and DecompressionStream. No claim about WASM kernel execution or transform speed.
+
+| Time | Engine | Build | Cold install ms | Cold page ms | Edit ms | Warm install ms | Warm page ms | Edit ms |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| 19-27-44 | chromium | B | 3439 | 9530 | 421 | 1019 | 6157 | 447 |
+| 19-28-26 | chromium | C | 2092 | 7078 | 423 | 1055 | 5821 | 386 |
+| 19-28-41 | chromium | B | 1976 | 6766 | 426 | 1230 | 5785 | 434 |
+| 19-28-55 | chromium | C | 1999 | 7623 | 406 | 984 | 6047 | 452 |
+| 19-29-10 | chromium | B | 1908 | 6547 | 428 | 960 | 5788 | 441 |
+| 19-29-25 | chromium | C | 2096 | 6728 | 381 | 728 | 4283 | 367 |
+| 19-29-37 | webkit | B | 1927 | 8402 | 457 | 1411 | 6544 | 459 |
+| 19-29-58 | webkit | C | 1717 | 6915 | 403 | 1373 | 5923 | 342 |
+| 19-30-12 | webkit | B | 1661 | 6700 | 413 | 1359 | 5719 | 366 |
+| 19-30-26 | webkit | C | 1796 | 6429 | 366 | 1514 | 6097 | 424 |
+
+Chromium medians, cold install 1976 → 2092 ms and total 6766 → 7078 ms, warm install
+1019 → 984 ms and total 5788 → 5821 ms. 47 cache hits on every warm install. WebKit reported
+zero hits even warm. Its medians (midpoint) were cold install 1794 → 1756.5 ms, total 7551 → 6672 ms,
+warm install 1385 → 1443.5 ms, total 6131.5 → 6010 ms. Spreads overlap. No clear page win.
+The older October child-idle-quiet run recorded compatibility on another machine, so it is
+not a matched baseline.
+
+### Isolated cached install
+
+To separate registry variance from the changed step, [next-install.mjs](micro/next-install.mjs)
+primes tarballs and metadata once from npm, then times only install on a fresh in-memory tree in
+a new Chromium page each time. Uses the browser Cache API and the same fixture and bundles as above.
+Page main thread, no dev server startup, SWC compilation or app execution. Chromium only, since
+WebKit's demo runs reported zero cache hits. Raw `2026-12-28_00-30-41_next-install.json` (UTC).
+Alternating B/C five times, ms:
+
+| Build | Samples in order | Median |
+|---|---|---:|
+| B | 537.3, 536.9, 615.0, 515.2, 514.6 | 536.9 |
+| C | 492.4, 504.6, 497.8, 476.8, 478.7 | 492.4 |
+
+Every install made two SWC archive cache lookups on B and one on C. The installed Next-local
+wasm_bg.wasm SHA-256 began `e205a5ede641` in all ten runs. Median reduction 44.5 ms (8.3%).
+No measurements of process CPU, blocking, memory, GC, energy or idle wakeups. Retaining the
+unpacked compiler until replacement placement may change peak memory.
+
+### Compatibility
+
+`node scripts/try-repos.mjs leerob/next-mdx-blog` from apps/demo, then with `--webkit`.
+One cold open per engine on C, then on B to check the failure. The default branch failed on both
+builds before listening, unable to resolve `@typescript/typescript-darwin-arm64`. Chromium and
+WebKit respectively took 10/8 s on C and 6/8 s on B to report failure, not load timings.
+Raw summary `2026-12-28_00-31-18_swc-repos.json` (UTC), reports in demo test-results/try-repos.
+No evidence that this repo used the duplicate SWC path. The 12 install tests passed. Node unit
+suite on C: 260 passed, 3 skipped, 3 failed. A clean source archive of B with the same dependencies
+had the same failures (detached buffer, service worker navigator mock and ReadableStreamTee),
+257 passed and 4 skipped. Keep the change for the measured install saving only. No release.
 
 ## 2026-11-24 — large-next-app on Android, Runtime Lab for Android: cold 25.4 s on a Pixel 11 Pro
 

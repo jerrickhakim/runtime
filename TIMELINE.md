@@ -12,6 +12,12 @@ Built from the Claude conversations that did the work, `benchmarks/LOG.md` (whic
 Abbreviations: **Chromium/WebKit** = Playwright's Chromium 151 and WebKit 26.5 on an M3 Pro Mac; **14 Pro** = iPhone 14 Pro, iOS 26.6; **Air** = iPhone Air, iOS 27.0; **Lab** = the Runtime Lab app (`apps/lab`); **RepoGo** = a RepoGo Debug build.
 "Cold" is a first start with nothing cached, "reopen"/"restart" a start with the browser's storage kept. "2+2" means two baseline and two change runs, alternated.
 
+## 2026-12-27 — Reuse verified SWC files for Next’s second compiler location
+
+Keep [swc-install-reuse](performance/findings/swc-install-reuse.md) for matching archives in browser
+installs. Chromium's isolated cached Next.js install fell from 537 to 492 ms. Page timings varied and
+do not establish a startup improvement. Rebuilt locally. No release or deployment.
+
 ## 2026-10-22 — A child's idle quiet is 300 ms; the page's own work holds it
 
 **Decision:** a child process (and `node -e`, a same-thread Worker, a run that exits when idle) ends 300 ms after

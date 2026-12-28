@@ -39,6 +39,7 @@ The ID is the filename and remains stable across retries. The detailed finding o
 
 | Finding | Tags | Status | Evidence scope |
 |---|---|---|---|
+| [Reuse verified SWC files during browser install](findings/swc-install-reuse.md) | install, next, chromium | implemented | Chromium isolated cached install 537 → 492 ms (5+5), mixed page results in Chromium and WebKit, no phone measurement |
 | [Memory filesystem directory index](findings/memory-directory-index.md) | filesystem, readdir, allocation | investigating | desktop microbench; mixed app results; patch only |
 | [Fewer copies for corked WebSocket writes](findings/websocket-write-copies.md) | websocket, buffers, allocation | investigating | isolated desktop method A/B; no app or phone measurement |
 | [Memory file append growth](findings/memory-append-growth.md) | filesystem, append, allocation | investigating | desktop probe and isolated growth A/B (both engines, synthetic): 34–48× at 256 appends, WebKit single-append regression; no app count |

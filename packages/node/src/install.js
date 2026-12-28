@@ -63,15 +63,20 @@ export async function install({ project, fetch = nativeFetch, cache = null, log 
     let cached = 0
     const scripts = []
     const installed = new Map() // path → package.json
+    // Next needs another copy under next/wasm. Keep only this package's unpacked files
+    // until the registry confirms the exact archive Next needs (see addFromRegistry).
+    let swc
     await inParallel(packages, PARALLEL, async (one) => {
       const { bytes, fromCache } = await tarball(one, { project, fetch, cache })
       if (fromCache) cached++
-      const manifestOf = await unpack(bytes, one.path, project)
+      const keep = one.path === '/node_modules/@next/swc-wasm-nodejs' && one.integrity ? [] : null
+      const manifestOf = await unpack(bytes, one.path, project, keep)
+      if (keep) swc = { url: one.url, integrity: one.integrity, files: keep }
       installed.set(one.path, manifestOf)
       if (LIFECYCLE.some((name) => manifestOf?.scripts?.[name]) && !REPLACED.has(one.name)) scripts.push(one.name)
     })
 
-    const added = await addReplacements(installed, { project, fetch, cache, log, warn })
+    const added = await addReplacements(installed, { project, fetch, cache, log, warn, swc })
     const ownScripts = LIFECYCLE.concat('prepare').filter((name) => manifest.scripts?.[name])
     if (ownScripts.length) warn(`package.json's ${ownScripts.join(', ')} script${ownScripts.length > 1 ? 's' : ''} didn't run: the runtime doesn't run install scripts`)
 
@@ -231,13 +236,14 @@ async function matches(bytes, integrity) {
 }
 
 // A .tgz's files under `path`, without the tarball's top folder ("package/"); answers its package.json.
-async function unpack(bytes, path, project) {
+async function unpack(bytes, path, project, keep) {
   const tar = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
   let manifest = null
   for (const { name, contents } of entries(tar)) {
     const inside = name.split('/').slice(1).filter((part) => part && part !== '.' && part !== '..').join('/')
     if (!inside) continue
     project.place(`${path}/${inside}`, contents)
+    keep?.push([inside, contents])
     if (inside === 'package.json') manifest = JSON.parse(decoder.decode(contents))
   }
   return manifest
@@ -287,7 +293,7 @@ const WASM_STAND_INS = [['rolldown', '@rolldown/binding-wasm32-wasi'], ['oxc-par
   ['oxc-transform', '@oxc-transform/binding-wasm32-wasi'], ['oxc-minify', '@oxc-minify/binding-wasm32-wasi'],
   ['sharp', '@img/sharp-wasm32']]
 
-async function addReplacements(installed, { project, fetch, cache, log, warn }) {
+async function addReplacements(installed, { project, fetch, cache, log, warn, swc }) {
   let added = 0
   // A stand-in is extra: when the registry has none for this version (sharp 0.31 predates @img/sharp-wasm32), the
   // install goes on without it and the native package fails as it would without one.
@@ -321,7 +327,7 @@ async function addReplacements(installed, { project, fetch, cache, log, warn }) 
   const next = installed.get('/node_modules/next')
   const swcPath = '/node_modules/next/wasm/@next/swc-wasm-nodejs'
   if (next && !installed.has(swcPath)) {
-    await addFromRegistry('@next/swc-wasm-nodejs', next.version, swcPath, { project, fetch, cache })
+    await addFromRegistry('@next/swc-wasm-nodejs', next.version, swcPath, { project, fetch, cache }, swc)
     log(`Added @next/swc-wasm-nodejs@${next.version} where Next looks for its WebAssembly compiler`)
     added++
   }
@@ -341,10 +347,16 @@ async function addWithDependencies(name, version, { project, fetch, cache }) {
   return packages.length
 }
 
-async function addFromRegistry(name, version, path, { project, fetch, cache }) {
+async function addFromRegistry(name, version, path, { project, fetch, cache }, verified) {
   const response = await fetch(`${DEFAULT_REGISTRY}/${name}/${version}`)
   if (!response.ok) throw new InstallError(`${name}@${version}: the registry answered ${response.status}`)
   const { dist } = await response.json()
+  // The first tarball already passed this integrity check. place copies each file,
+  // so edits at either path remain independent.
+  if (verified && verified.url === dist.tarball && verified.integrity === dist.integrity) {
+    for (const [inside, contents] of verified.files) project.place(`${path}/${inside}`, contents)
+    return
+  }
   const { bytes } = await tarball({ name, version, url: dist.tarball, integrity: dist.integrity }, { project, fetch, cache })
   await unpack(bytes, path, project)
 }

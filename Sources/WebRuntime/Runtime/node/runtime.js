@@ -81285,16 +81285,20 @@ async function install({
     let cached2 = 0;
     const scripts = [];
     const installed2 = new Map;
+    let swc;
     await inParallel2(packages, PARALLEL2, async (one) => {
       const { bytes, fromCache } = await tarball(one, { project, fetch: fetch2, cache });
       if (fromCache)
         cached2++;
-      const manifestOf = await unpack2(bytes, one.path, project);
+      const keep = one.path === "/node_modules/@next/swc-wasm-nodejs" && one.integrity ? [] : null;
+      const manifestOf = await unpack2(bytes, one.path, project, keep);
+      if (keep)
+        swc = { url: one.url, integrity: one.integrity, files: keep };
       installed2.set(one.path, manifestOf);
       if (LIFECYCLE.some((name) => manifestOf?.scripts?.[name]) && !REPLACED.has(one.name))
         scripts.push(one.name);
     });
-    const added = await addReplacements(installed2, { project, fetch: fetch2, cache, log, warn: warn2 });
+    const added = await addReplacements(installed2, { project, fetch: fetch2, cache, log, warn: warn2, swc });
     const ownScripts = LIFECYCLE.concat("prepare").filter((name) => manifest.scripts?.[name]);
     if (ownScripts.length)
       warn2(`package.json's ${ownScripts.join(", ")} script${ownScripts.length > 1 ? "s" : ""} didn't run: the runtime doesn't run install scripts`);
@@ -81464,7 +81468,7 @@ async function matches(bytes, integrity) {
   }
   return false;
 }
-async function unpack2(bytes, path3, project) {
+async function unpack2(bytes, path3, project, keep) {
   const tar = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   let manifest = null;
   for (const { name, contents } of entries(tar)) {
@@ -81472,6 +81476,7 @@ async function unpack2(bytes, path3, project) {
     if (!inside)
       continue;
     project.place(`${path3}/${inside}`, contents);
+    keep?.push([inside, contents]);
     if (inside === "package.json")
       manifest = JSON.parse(decoder6.decode(contents));
   }
@@ -81517,7 +81522,7 @@ var WASM_STAND_INS = [
   ["oxc-minify", "@oxc-minify/binding-wasm32-wasi"],
   ["sharp", "@img/sharp-wasm32"]
 ];
-async function addReplacements(installed2, { project, fetch: fetch2, cache, log, warn: warn2 }) {
+async function addReplacements(installed2, { project, fetch: fetch2, cache, log, warn: warn2, swc }) {
   let added = 0;
   const tryAdding = async (native2, standIn3, version2, add2) => {
     try {
@@ -81550,7 +81555,7 @@ async function addReplacements(installed2, { project, fetch: fetch2, cache, log,
   const next2 = installed2.get("/node_modules/next");
   const swcPath = "/node_modules/next/wasm/@next/swc-wasm-nodejs";
   if (next2 && !installed2.has(swcPath)) {
-    await addFromRegistry("@next/swc-wasm-nodejs", next2.version, swcPath, { project, fetch: fetch2, cache });
+    await addFromRegistry("@next/swc-wasm-nodejs", next2.version, swcPath, { project, fetch: fetch2, cache }, swc);
     log(`Added @next/swc-wasm-nodejs@${next2.version} where Next looks for its WebAssembly compiler`);
     added++;
   }
@@ -81565,11 +81570,16 @@ async function addWithDependencies(name, version2, { project, fetch: fetch2, cac
   });
   return packages.length;
 }
-async function addFromRegistry(name, version2, path3, { project, fetch: fetch2, cache }) {
+async function addFromRegistry(name, version2, path3, { project, fetch: fetch2, cache }, verified) {
   const response = await fetch2(`${DEFAULT_REGISTRY}/${name}/${version2}`);
   if (!response.ok)
     throw new InstallError(`${name}@${version2}: the registry answered ${response.status}`);
   const { dist: dist2 } = await response.json();
+  if (verified && verified.url === dist2.tarball && verified.integrity === dist2.integrity) {
+    for (const [inside, contents] of verified.files)
+      project.place(`${path3}/${inside}`, contents);
+    return;
+  }
   const { bytes } = await tarball({ name, version: version2, url: dist2.tarball, integrity: dist2.integrity }, { project, fetch: fetch2, cache });
   await unpack2(bytes, path3, project);
 }

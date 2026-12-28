@@ -28,9 +28,9 @@
     {
       "repo": "leerob/next-mdx-blog",
       "framework": "Next.js · MDX",
-      "tested": "2026-10-06",
-      "results": { "chrome": "works", "safari": "untested", "iphone": "untested" },
-      "note": "Starts in 3.7 s; first page in 2.3 s."
+      "tested": "2026-12-28",
+      "results": { "chrome": "broken", "safari": "broken", "iphone": "untested" },
+      "note": "Next could not start because the TypeScript CLI requires a native package."
     },
     {
       "repo": "vercel/next-app-router-playground",

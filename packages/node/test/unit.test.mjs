@@ -1598,6 +1598,42 @@ function fakeRegistry(tarballs) {
 
 const quiet = { log: () => {}, warn: () => {} }
 
+async function nextWithSWC(integrity) {
+  const next = await packageTarball({ 'package.json': '{"version":"1.0.0"}' })
+  const swc = await packageTarball({ 'package.json': '{"version":"1.0.0"}', 'bin/compiler.wasm': 'original' })
+  const name = '@next/swc-wasm-nodejs'
+  const tarball = `https://registry.npmjs.org/${name}/-/swc-wasm-nodejs-1.0.0.tgz`
+  const metadata = `https://registry.npmjs.org/${name}/1.0.0`
+  const lock = JSON.stringify({ packages: {
+    next: ['next@1.0.0', '', {}, next.integrity],
+    [name]: [`${name}@1.0.0`, '', {}, swc.integrity],
+  } })
+  const registry = fakeRegistry({
+    'https://registry.npmjs.org/next/-/next-1.0.0.tgz': next.bytes,
+    [tarball]: swc.bytes,
+    [metadata]: JSON.stringify({ dist: { tarball, integrity: integrity ?? swc.integrity } }),
+  })
+  const project = suppliedFiles({ 'package.json': '{}', 'bun.lock': lock })
+  return { name, tarball, project, registry }
+}
+
+test('install reuses the verified SWC archive and gives Next an independent copy', async () => {
+  const { name, tarball, project, registry } = await nextWithSWC()
+  assert.equal(await install({ project, ...registry, cache: null, ...quiet }), 0)
+  assert.equal(registry.fetched.filter((url) => url === tarball).length, 1)
+  const path = `/node_modules/next/wasm/${name}/bin/compiler.wasm`
+  project.write(`/node_modules/${name}/bin/compiler.wasm`, 'edited')
+  assert.equal(new TextDecoder().decode(project.send('read', path).body), 'original')
+})
+
+test('install checks registry integrity even when the SWC URL matches', async () => {
+  const { name, project, registry } = await nextWithSWC('sha512-wrong')
+  const warnings = []
+  assert.equal(await install({ project, ...registry, ...quiet, warn: (line) => warnings.push(line) }), 1)
+  assert.match(warnings.join('\n'), /integrity/)
+  assert.equal(project.send('stat', `/node_modules/next/wasm/${name}/package.json`).status, 404)
+})
+
 test('install places what bun.lock lists, nested where it says, and the runtime runs on it; again, from the cache', async () => {
   const dep = await packageTarball({ 'package.json': '{"name":"dep","main":"index.js"}', 'index.js': 'module.exports = require("inner") + 1' })
   const inner = await packageTarball({ 'package.json': '{"name":"inner"}', 'index.js': 'module.exports = 41', [`${'deep/'.repeat(25)}file.js`]: 'long' })
